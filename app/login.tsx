@@ -1,3 +1,4 @@
+
 import React, { useEffect, useState } from "react";
 import {
   View,
@@ -16,12 +17,15 @@ import { AntDesign } from "@expo/vector-icons";
 import * as Google from "expo-auth-session/providers/google";
 import * as WebBrowser from "expo-web-browser";
 import * as AuthSession from "expo-auth-session";
+import { useAudioPlayer } from "expo-audio";
 
 WebBrowser.maybeCompleteAuthSession();
 
 export default function Login() {
   const router = useRouter();
   const { width } = useWindowDimensions();
+
+  const buzina = useAudioPlayer(require("../assets/sounds/buzina.mp3"));
 
   const [email, setEmail] = useState("");
   const [senha, setSenha] = useState("");
@@ -48,6 +52,10 @@ export default function Login() {
 
   function entrar() {
     if (!email || !senha) return;
+
+    buzina.seekTo(0);
+    buzina.play();
+
     router.replace("/home");
   }
 
