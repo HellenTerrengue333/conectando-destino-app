@@ -1,10 +1,11 @@
+
 {
   "expo": {
-    "name": "conectandodestinoapp",
+    "name": "Conectando Destinos",
     "slug": "conectandodestinoapp",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/images/icon.png",
+    "icon": "./assets/images/logoproj.png",
     "scheme": "conectandodestinoapp",
     "userInterfaceStyle": "automatic",
     "ios": {
@@ -12,13 +13,16 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
-        "foregroundImage": "./assets/images/android-icon-foreground.png",
-        "backgroundImage": "./assets/images/android-icon-background.png",
-        "monochromeImage": "./assets/images/android-icon-monochrome.png"
+        "backgroundColor": "#0A3D91",
+        "foregroundImage": "./assets/images/logoproj.png"
       },
       "predictiveBackGestureEnabled": false,
-      "softwareKeyboardLayoutMode": "resize"
+      "softwareKeyboardLayoutMode": "resize",
+      "permissions": [
+        "android.permission.RECORD_AUDIO",
+        "android.permission.MODIFY_AUDIO_SETTINGS"
+      ],
+      "package": "com.hellenterrengue.conectandodestinoapp"
     },
     "web": {
       "output": "static",
@@ -45,6 +49,12 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "d43978dc-49d7-4ce8-b10a-a18ff3ad9ec9"
+      }
     }
   }
 }

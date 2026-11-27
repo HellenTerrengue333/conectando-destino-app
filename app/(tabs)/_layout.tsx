@@ -1,3 +1,4 @@
+
 import { Tabs } from "expo-router";
 import { Ionicons, MaterialIcons, FontAwesome5 } from "@expo/vector-icons";
 
@@ -12,6 +13,22 @@ export default function TabsLayout() {
         tabBarInactiveTintColor: "#93c5fd",
       }}
     >
+      {/* Rotas ocultas */}
+      <Tabs.Screen
+        name="index"
+        options={{
+          href: null,
+        }}
+      />
+
+      <Tabs.Screen
+        name="explore"
+        options={{
+          href: null,
+        }}
+      />
+
+      {/* Abas principais */}
       <Tabs.Screen
         name="antt"
         options={{
