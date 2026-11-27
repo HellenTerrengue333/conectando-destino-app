@@ -5,22 +5,22 @@
     "slug": "conectandodestinoapp",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/images/logoproj.png",
     "scheme": "conectandodestinoapp",
     "userInterfaceStyle": "automatic",
+    "icon": "./assets/images/iconeapp.png",
     "ios": {
       "supportsTablet": true
     },
     "android": {
       "adaptiveIcon": {
         "backgroundColor": "#0A3D91",
-        "foregroundImage": "./assets/images/logoproj.png"
+        "foregroundImage": "./assets/images/iconeapp.png"
       },
       "predictiveBackGestureEnabled": false,
       "softwareKeyboardLayoutMode": "resize",
       "permissions": [
-        "android.permission.RECORD_AUDIO",
-        "android.permission.MODIFY_AUDIO_SETTINGS"
+        "RECORD_AUDIO",
+        "MODIFY_AUDIO_SETTINGS"
       ],
       "package": "com.hellenterrengue.conectandodestinoapp"
     },

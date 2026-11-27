@@ -17,7 +17,7 @@ import { AntDesign } from "@expo/vector-icons";
 import * as Google from "expo-auth-session/providers/google";
 import * as WebBrowser from "expo-web-browser";
 import * as AuthSession from "expo-auth-session";
-import { useAudioPlayer } from "expo-audio";
+import { useAudioPlayer, useAudioPlayerStatus } from "expo-audio";
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -25,10 +25,15 @@ export default function Login() {
   const router = useRouter();
   const { width, height } = useWindowDimensions();
 
-  const buzina = useAudioPlayer(require("../assets/sounds/buzina.mp3"));
+  const buzina = useAudioPlayer(
+    require("../assets/sounds/buzina.mp3")
+  );
+
+  const audioStatus = useAudioPlayerStatus(buzina);
 
   const [email, setEmail] = useState("");
   const [senha, setSenha] = useState("");
+  const [tocandoBuzina, setTocandoBuzina] = useState(false);
 
   const redirectUri = AuthSession.makeRedirectUri();
 
@@ -38,9 +43,9 @@ export default function Login() {
     webClientId:
       "1022953246062-lgavslvlkq7m4u65p01b03t73rrmg8hv.apps.googleusercontent.com",
     androidClientId:
-      "1022953246062-lgavslvlkq7m4u65p01b03t73rrmg8hv.apps.googleusercontent.com",
+      "1022953246062-lgavlvlkq7m4u65p01b03t73rrmg8hv.apps.googleusercontent.com",
     iosClientId:
-      "1022953246062-lgavslvlkq7m4u65p01b03t73rrmg8hv.apps.googleusercontent.com",
+      "1022953246062-lgavlvlkq7m4u65p01b03t73rrmg8hv.apps.googleusercontent.com",
     redirectUri,
   });
 
@@ -50,19 +55,35 @@ export default function Login() {
     }
   }, [response]);
 
-  function entrar() {
-    if (!email || !senha) return;
+  useEffect(() => {
+    if (!tocandoBuzina) return;
 
-    buzina.seekTo(0);
-    buzina.play();
+    if (audioStatus.didJustFinish) {
+      setTocandoBuzina(false);
+      router.replace("/home");
+    }
+  }, [audioStatus.didJustFinish, tocandoBuzina]);
 
-    router.replace("/home");
+  async function entrar() {
+    if (!email.trim() || !senha || tocandoBuzina) return;
+
+    try {
+      setTocandoBuzina(true);
+      buzina.seekTo(0);
+      buzina.play();
+    } catch (error) {
+      setTocandoBuzina(false);
+      router.replace("/home");
+    }
   }
 
   const isMobile = width < 768;
   const isSmallMobile = width < 380;
 
-  const imageHeight = Math.min(Math.max(height * 0.32, 150), 300);
+  const imageHeight = Math.min(
+    Math.max(height * 0.32, 150),
+    300
+  );
 
   return (
     <KeyboardAvoidingView
@@ -141,11 +162,17 @@ export default function Login() {
             </TouchableOpacity>
 
             <TouchableOpacity
-              style={styles.button}
+              style={[
+                styles.button,
+                tocandoBuzina && styles.buttonDisabled,
+              ]}
               onPress={entrar}
               activeOpacity={0.85}
+              disabled={tocandoBuzina}
             >
-              <Text style={styles.buttonText}>Entrar</Text>
+              <Text style={styles.buttonText}>
+                {tocandoBuzina ? "Aguarde..." : "Entrar"}
+              </Text>
             </TouchableOpacity>
 
             <View style={styles.separator}>
@@ -157,7 +184,7 @@ export default function Login() {
             <TouchableOpacity
               style={styles.google}
               onPress={() => promptAsync()}
-              disabled={!request}
+              disabled={!request || tocandoBuzina}
               activeOpacity={0.8}
             >
               <AntDesign name="google" size={20} color="#DB4437" />
@@ -167,7 +194,10 @@ export default function Login() {
               </Text>
             </TouchableOpacity>
 
-            <TouchableOpacity onPress={() => router.push("/")}>
+            <TouchableOpacity
+              onPress={() => router.push("/")}
+              disabled={tocandoBuzina}
+            >
               <Text style={styles.link}>
                 Não tem uma conta? Cadastre-se
               </Text>
@@ -176,7 +206,9 @@ export default function Login() {
 
           <Text style={styles.footer}>
             Ao continuar, você concorda com nossos{" "}
-            <Text style={styles.linkFooter}>Termos de Serviço</Text>
+            <Text style={styles.linkFooter}>
+              Termos de Serviço
+            </Text>
             {" "}e{" "}
             <Text style={styles.linkFooter}>
               Política de Privacidade
@@ -306,6 +338,10 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     alignItems: "center",
     justifyContent: "center",
+  },
+
+  buttonDisabled: {
+    opacity: 0.7,
   },
 
   buttonText: {
