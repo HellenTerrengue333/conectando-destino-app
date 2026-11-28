@@ -11,15 +11,33 @@ import {
   ScrollView,
   KeyboardAvoidingView,
   Platform,
+  Alert,
+  ActivityIndicator,
 } from "react-native";
 import { useRouter } from "expo-router";
 import { AntDesign } from "@expo/vector-icons";
 import * as Google from "expo-auth-session/providers/google";
 import * as WebBrowser from "expo-web-browser";
-import * as AuthSession from "expo-auth-session";
 import { useAudioPlayer, useAudioPlayerStatus } from "expo-audio";
 
 WebBrowser.maybeCompleteAuthSession();
+
+const GOOGLE_ANDROID_CLIENT_ID =
+  process.env.EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID;
+
+const GOOGLE_WEB_CLIENT_ID =
+  process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID;
+
+const GOOGLE_IOS_CLIENT_ID =
+  process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID;
+
+type UsuarioGoogle = {
+  id: string;
+  name: string;
+  email: string;
+  picture?: string;
+  verified_email?: boolean;
+};
 
 export default function Login() {
   const router = useRouter();
@@ -34,25 +52,102 @@ export default function Login() {
   const [email, setEmail] = useState("");
   const [senha, setSenha] = useState("");
   const [tocandoBuzina, setTocandoBuzina] = useState(false);
+  const [autenticandoGoogle, setAutenticandoGoogle] = useState(false);
 
-  const redirectUri = AuthSession.makeRedirectUri();
+  const [usuarioGoogle, setUsuarioGoogle] =
+    useState<UsuarioGoogle | null>(null);
 
   const [request, response, promptAsync] = Google.useAuthRequest({
-    clientId:
-      "1022953246062-lgavslvlkq7m4u65p01b03t73rrmg8hv.apps.googleusercontent.com",
-    webClientId:
-      "1022953246062-lgavslvlkq7m4u65p01b03t73rrmg8hv.apps.googleusercontent.com",
-    androidClientId:
-      "1022953246062-lgavlvlkq7m4u65p01b03t73rrmg8hv.apps.googleusercontent.com",
-    iosClientId:
-      "1022953246062-lgavlvlkq7m4u65p01b03t73rrmg8hv.apps.googleusercontent.com",
-    redirectUri,
+    androidClientId: GOOGLE_ANDROID_CLIENT_ID,
+    webClientId: GOOGLE_WEB_CLIENT_ID,
+    iosClientId: GOOGLE_IOS_CLIENT_ID,
+    scopes: ["openid", "profile", "email"],
+    selectAccount: true,
   });
 
   useEffect(() => {
-    if (response?.type === "success") {
-      router.replace("/home");
+    async function verificarGoogle() {
+      if (!response) return;
+
+      if (response.type === "cancel" || response.type === "dismiss") {
+        setAutenticandoGoogle(false);
+        return;
+      }
+
+      if (response.type === "error") {
+        setAutenticandoGoogle(false);
+
+        Alert.alert(
+          "Erro no Google",
+          response.error?.message ||
+            response.params?.error_description ||
+            "Não foi possível autenticar sua conta Google."
+        );
+
+        return;
+      }
+
+      if (response.type !== "success") {
+        setAutenticandoGoogle(false);
+        return;
+      }
+
+      try {
+        const accessToken = response.authentication?.accessToken;
+
+        if (!accessToken) {
+          throw new Error(
+            "O Google não retornou o token de autenticação. Confira os clientes OAuth."
+          );
+        }
+
+        const respostaUsuario = await fetch(
+          "https://www.googleapis.com/oauth2/v2/userinfo",
+          {
+            headers: {
+              Authorization: `Bearer ${accessToken}`,
+            },
+          }
+        );
+
+        if (!respostaUsuario.ok) {
+          throw new Error(
+            "Não foi possível obter os dados da sua conta Google."
+          );
+        }
+
+        const usuario: UsuarioGoogle = await respostaUsuario.json();
+
+        if (!usuario.id || !usuario.email) {
+          throw new Error(
+            "O Google não retornou os dados necessários da conta."
+          );
+        }
+
+        setUsuarioGoogle(usuario);
+
+        console.log("Autenticação Google concluída:", {
+          id: usuario.id,
+          nome: usuario.name,
+          email: usuario.email,
+        });
+
+        router.replace("/home");
+      } catch (error) {
+        console.error("Erro na autenticação Google:", error);
+
+        Alert.alert(
+          "Falha no login",
+          error instanceof Error
+            ? error.message
+            : "Não foi possível concluir o login com Google."
+        );
+      } finally {
+        setAutenticandoGoogle(false);
+      }
     }
+
+    verificarGoogle();
   }, [response]);
 
   useEffect(() => {
@@ -65,7 +160,9 @@ export default function Login() {
   }, [audioStatus.didJustFinish, tocandoBuzina]);
 
   async function entrar() {
-    if (!email.trim() || !senha || tocandoBuzina) return;
+    if (!email.trim() || !senha || tocandoBuzina) {
+      return;
+    }
 
     try {
       setTocandoBuzina(true);
@@ -74,6 +171,62 @@ export default function Login() {
     } catch (error) {
       setTocandoBuzina(false);
       router.replace("/home");
+    }
+  }
+
+  async function entrarComGoogle() {
+    if (!request || autenticandoGoogle || tocandoBuzina) {
+      return;
+    }
+
+    if (
+      Platform.OS === "android" &&
+      !GOOGLE_ANDROID_CLIENT_ID
+    ) {
+      Alert.alert(
+        "Configuração necessária",
+        "O ID OAuth do Android não foi configurado no arquivo .env."
+      );
+      return;
+    }
+
+    if (Platform.OS === "web" && !GOOGLE_WEB_CLIENT_ID) {
+      Alert.alert(
+        "Configuração necessária",
+        "O ID OAuth da Web não foi configurado no arquivo .env."
+      );
+      return;
+    }
+
+    try {
+      setAutenticandoGoogle(true);
+
+      const resultado = await promptAsync();
+
+      if (
+        resultado.type === "cancel" ||
+        resultado.type === "dismiss"
+      ) {
+        setAutenticandoGoogle(false);
+      } else if (resultado.type === "error") {
+        setAutenticandoGoogle(false);
+
+        Alert.alert(
+          "Erro no Google",
+          resultado.error?.message ||
+            resultado.params?.error_description ||
+            "Não foi possível entrar com Google."
+        );
+      }
+    } catch (error) {
+      setAutenticandoGoogle(false);
+
+      console.error("Erro ao abrir autenticação Google:", error);
+
+      Alert.alert(
+        "Erro",
+        "Não foi possível abrir a autenticação do Google."
+      );
     }
   }
 
@@ -93,7 +246,9 @@ export default function Login() {
       <ScrollView
         contentContainerStyle={[
           styles.container,
-          isMobile ? styles.containerMobile : styles.containerDesktop,
+          isMobile
+            ? styles.containerMobile
+            : styles.containerDesktop,
         ]}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
@@ -117,7 +272,9 @@ export default function Login() {
           style={[
             styles.right,
             isMobile ? styles.rightMobile : styles.rightDesktop,
-            { paddingHorizontal: isSmallMobile ? 16 : 24 },
+            {
+              paddingHorizontal: isSmallMobile ? 16 : 24,
+            },
           ]}
         >
           <View
@@ -155,6 +312,7 @@ export default function Login() {
             <TouchableOpacity
               onPress={() => router.push("/recuperarSenha")}
               style={styles.forgotContainer}
+              disabled={tocandoBuzina || autenticandoGoogle}
             >
               <Text style={styles.forgot}>
                 Esqueceu sua senha?
@@ -168,7 +326,7 @@ export default function Login() {
               ]}
               onPress={entrar}
               activeOpacity={0.85}
-              disabled={tocandoBuzina}
+              disabled={tocandoBuzina || autenticandoGoogle}
             >
               <Text style={styles.buttonText}>
                 {tocandoBuzina ? "Aguarde..." : "Entrar"}
@@ -182,21 +340,38 @@ export default function Login() {
             </View>
 
             <TouchableOpacity
-              style={styles.google}
-              onPress={() => promptAsync()}
-              disabled={!request || tocandoBuzina}
+              style={[
+                styles.google,
+                autenticandoGoogle && styles.buttonDisabled,
+              ]}
+              onPress={entrarComGoogle}
+              disabled={
+                !request ||
+                autenticandoGoogle ||
+                tocandoBuzina
+              }
               activeOpacity={0.8}
             >
-              <AntDesign name="google" size={20} color="#DB4437" />
+              {autenticandoGoogle ? (
+                <ActivityIndicator color="#DB4437" />
+              ) : (
+                <AntDesign
+                  name="google"
+                  size={20}
+                  color="#DB4437"
+                />
+              )}
 
               <Text style={styles.googleText}>
-                Entrar com Google
+                {autenticandoGoogle
+                  ? "Autenticando..."
+                  : "Entrar com Google"}
               </Text>
             </TouchableOpacity>
 
             <TouchableOpacity
               onPress={() => router.push("/")}
-              disabled={tocandoBuzina}
+              disabled={tocandoBuzina || autenticandoGoogle}
             >
               <Text style={styles.link}>
                 Não tem uma conta? Cadastre-se
