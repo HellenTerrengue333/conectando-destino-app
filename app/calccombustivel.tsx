@@ -1,17 +1,23 @@
-
 import { Stack } from "expo-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
+  ActivityIndicator,
   Alert,
   FlatList,
   Modal,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
   View,
-  ActivityIndicator,
 } from "react-native";
+import {
+  CalculoCombustivelResponse,
+  criarCalculoCombustivel,
+  deletarCalculoCombustivel,
+  listarCalculosCombustivel,
+} from "../services/combustivelService";
 
 const API_KEY = process.env.EXPO_PUBLIC_ORS_API_KEY;
 
@@ -50,6 +56,11 @@ type Opcao = {
   value: string;
 };
 
+type Coordenada = {
+  latitude: number;
+  longitude: number;
+};
+
 type SeletorProps = {
   titulo: string;
   placeholder: string;
@@ -59,6 +70,28 @@ type SeletorProps = {
   carregando?: boolean;
   onSelecionar: (valor: string) => void;
 };
+
+function formatarDataHora(iso?: string | null) {
+  if (!iso) return "";
+  const data = new Date(iso);
+  if (Number.isNaN(data.getTime())) return iso;
+  return data.toLocaleString("pt-BR", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+function extrairMensagemErro(error: any, fallback: string) {
+  return (
+    error?.response?.data?.message ||
+    error?.response?.data?.erro ||
+    (error instanceof Error ? error.message : null) ||
+    fallback
+  );
+}
 
 function Seletor({
   titulo,
@@ -95,10 +128,7 @@ function Seletor({
         }}
       >
         <Text
-          style={[
-            styles.seletorTexto,
-            !selecionado && styles.placeholder,
-          ]}
+          style={[styles.seletorTexto, !selecionado && styles.placeholder]}
         >
           {carregando
             ? "Carregando cidades..."
@@ -149,9 +179,7 @@ function Seletor({
                     setPesquisa("");
                   }}
                 >
-                  <Text style={styles.opcaoTexto}>
-                    {item.label}
-                  </Text>
+                  <Text style={styles.opcaoTexto}>{item.label}</Text>
                 </TouchableOpacity>
               )}
             />
@@ -180,16 +208,40 @@ export default function CalcCombustivel() {
   const [cidadesDestino, setCidadesDestino] = useState<Opcao[]>([]);
   const [carregandoDestino, setCarregandoDestino] = useState(false);
 
+  const [coordOrigem, setCoordOrigem] = useState<Coordenada | null>(null);
+  const [coordDestino, setCoordDestino] = useState<Coordenada | null>(null);
+
   const [distancia, setDistancia] = useState("");
   const [consumo, setConsumo] = useState("");
   const [preco, setPreco] = useState("");
   const [carregando, setCarregando] = useState(false);
+  const [salvando, setSalvando] = useState(false);
   const [erroDistancia, setErroDistancia] = useState("");
 
   const [resultado, setResultado] = useState<{
     litros: string;
     valor: string;
   } | null>(null);
+
+  const [historico, setHistorico] = useState<CalculoCombustivelResponse[]>([]);
+  const [carregandoHistorico, setCarregandoHistorico] = useState(true);
+  const [deletandoUuid, setDeletandoUuid] = useState<string | null>(null);
+
+  async function carregarHistorico() {
+    try {
+      setCarregandoHistorico(true);
+      const lista = await listarCalculosCombustivel();
+      setHistorico(lista);
+    } catch (error) {
+      console.error("Erro ao carregar histórico de combustível:", error);
+    } finally {
+      setCarregandoHistorico(false);
+    }
+  }
+
+  useEffect(() => {
+    carregarHistorico();
+  }, []);
 
   async function carregarCidades(uf: string): Promise<Opcao[]> {
     const response = await fetch(
@@ -211,15 +263,14 @@ export default function CalcCombustivel() {
         label: cidade.nome,
         value: cidade.nome,
       }))
-      .sort((a: Opcao, b: Opcao) =>
-        a.label.localeCompare(b.label, "pt-BR")
-      );
+      .sort((a: Opcao, b: Opcao) => a.label.localeCompare(b.label, "pt-BR"));
   }
 
   async function selecionarEstadoOrigem(uf: string) {
     setEstadoOrigem(uf);
     setCidadeOrigem("");
     setCidadesOrigem([]);
+    setCoordOrigem(null);
     setDistancia("");
     setErroDistancia("");
     setResultado(null);
@@ -231,9 +282,7 @@ export default function CalcCombustivel() {
     } catch (error) {
       Alert.alert(
         "Erro",
-        error instanceof Error
-          ? error.message
-          : "Erro ao carregar cidades."
+        error instanceof Error ? error.message : "Erro ao carregar cidades."
       );
     } finally {
       setCarregandoOrigem(false);
@@ -244,6 +293,7 @@ export default function CalcCombustivel() {
     setEstadoDestino(uf);
     setCidadeDestino("");
     setCidadesDestino([]);
+    setCoordDestino(null);
     setDistancia("");
     setErroDistancia("");
     setResultado(null);
@@ -255,20 +305,19 @@ export default function CalcCombustivel() {
     } catch (error) {
       Alert.alert(
         "Erro",
-        error instanceof Error
-          ? error.message
-          : "Erro ao carregar cidades."
+        error instanceof Error ? error.message : "Erro ao carregar cidades."
       );
     } finally {
       setCarregandoDestino(false);
     }
   }
 
-  async function getCoordenadas(cidade: string, uf: string) {
+  async function getCoordenadas(
+    cidade: string,
+    uf: string
+  ): Promise<[number, number]> {
     if (!API_KEY) {
-      throw new Error(
-        "Chave da API não configurada. Confira o arquivo .env."
-      );
+      throw new Error("Chave da API não configurada. Confira o arquivo .env.");
     }
 
     const estado = estados.find((item) => item.value === uf);
@@ -276,10 +325,9 @@ export default function CalcCombustivel() {
 
     const local = `${cidade}, ${nomeEstado}, Brasil`;
 
-    const url =
-      `https://api.heigit.org/pelias/v1/search?api_key=${encodeURIComponent(
-        API_KEY
-      )}&text=${encodeURIComponent(local)}&boundary.country=BR`;
+    const url = `https://api.heigit.org/pelias/v1/search?api_key=${encodeURIComponent(
+      API_KEY
+    )}&text=${encodeURIComponent(local)}&boundary.country=BR`;
 
     const response = await fetch(url);
 
@@ -317,12 +365,10 @@ export default function CalcCombustivel() {
       !Number.isFinite(coordenadas[0]) ||
       !Number.isFinite(coordenadas[1])
     ) {
-      throw new Error(
-        `As coordenadas de ${cidade} - ${uf} são inválidas.`
-      );
+      throw new Error(`As coordenadas de ${cidade} - ${uf} são inválidas.`);
     }
 
-    return coordenadas;
+    return [coordenadas[0], coordenadas[1]];
   }
 
   async function calcularDistancia() {
@@ -338,10 +384,7 @@ export default function CalcCombustivel() {
       return;
     }
 
-    if (
-      estadoOrigem === estadoDestino &&
-      cidadeOrigem === cidadeDestino
-    ) {
+    if (estadoOrigem === estadoDestino && cidadeOrigem === cidadeDestino) {
       Alert.alert("Atenção", "Origem e destino não podem ser iguais.");
       return;
     }
@@ -357,17 +400,12 @@ export default function CalcCombustivel() {
       setErroDistancia("");
       setCarregando(true);
       setDistancia("");
+      setCoordOrigem(null);
+      setCoordDestino(null);
       setResultado(null);
 
-      const origemCoord = await getCoordenadas(
-        cidadeOrigem,
-        estadoOrigem
-      );
-
-      const destinoCoord = await getCoordenadas(
-        cidadeDestino,
-        estadoDestino
-      );
+      const origemCoord = await getCoordenadas(cidadeOrigem, estadoOrigem);
+      const destinoCoord = await getCoordenadas(cidadeDestino, estadoDestino);
 
       const response = await fetch(
         "https://api.heigit.org/openrouteservice/v2/directions/driving-car",
@@ -389,9 +427,7 @@ export default function CalcCombustivel() {
       try {
         data = await response.json();
       } catch {
-        throw new Error(
-          "O serviço de rotas retornou uma resposta inválida."
-        );
+        throw new Error("O serviço de rotas retornou uma resposta inválida.");
       }
 
       if (!response.ok) {
@@ -412,6 +448,16 @@ export default function CalcCombustivel() {
         throw new Error("A distância retornada é inválida.");
       }
 
+      // Pelias/GeoJSON retorna [longitude, latitude]
+      setCoordOrigem({
+        longitude: origemCoord[0],
+        latitude: origemCoord[1],
+      });
+      setCoordDestino({
+        longitude: destinoCoord[0],
+        latitude: destinoCoord[1],
+      });
+
       setDistancia(km.toFixed(2));
       setErroDistancia("");
     } catch (error) {
@@ -428,7 +474,9 @@ export default function CalcCombustivel() {
     }
   }
 
-  function calcular() {
+  async function calcular() {
+    if (salvando) return;
+
     if (!distancia || !consumo || !preco) {
       Alert.alert("Atenção", "Preencha todos os campos!");
       return;
@@ -442,25 +490,99 @@ export default function CalcCombustivel() {
       !Number.isFinite(distanciaNum) ||
       !Number.isFinite(consumoNum) ||
       !Number.isFinite(precoNum) ||
-      distanciaNum <= 0 ||
-      consumoNum <= 0 ||
-      precoNum <= 0
+      distanciaNum < 0.01 ||
+      consumoNum < 0.01 ||
+      precoNum < 0.01
     ) {
       Alert.alert("Erro", "Informe valores válidos maiores que zero.");
       return;
     }
 
-    const litros = distanciaNum / consumoNum;
-    const valorTotal = litros * precoNum;
+    if (consumoNum > 999.99 || precoNum > 999.99) {
+      Alert.alert(
+        "Erro",
+        "Consumo e preço devem ser menores ou iguais a 999,99."
+      );
+      return;
+    }
 
-    setResultado({
-      litros: litros.toFixed(2),
-      valor: valorTotal.toFixed(2),
-    });
+    try {
+      setSalvando(true);
+
+      const enderecoOrigem =
+        cidadeOrigem && estadoOrigem
+          ? `${cidadeOrigem} - ${estadoOrigem}`
+          : null;
+      const enderecoDestino =
+        cidadeDestino && estadoDestino
+          ? `${cidadeDestino} - ${estadoDestino}`
+          : null;
+
+      const salvo = await criarCalculoCombustivel({
+        enderecoOrigem,
+        enderecoDestino,
+        latitudeOrigem: coordOrigem?.latitude ?? null,
+        longitudeOrigem: coordOrigem?.longitude ?? null,
+        latitudeDestino: coordDestino?.latitude ?? null,
+        longitudeDestino: coordDestino?.longitude ?? null,
+        distanciaKm: Number(distanciaNum.toFixed(2)),
+        consumoMedio: Number(consumoNum.toFixed(2)),
+        precoLitro: Number(precoNum.toFixed(2)),
+      });
+
+      setResultado({
+        litros: Number(salvo.litrosEstimados).toFixed(2),
+        valor: Number(salvo.custoEstimado).toFixed(2),
+      });
+
+      setHistorico((prev) => [salvo, ...prev]);
+    } catch (error) {
+      console.error("Erro ao salvar cálculo de combustível:", error);
+      Alert.alert(
+        "Erro",
+        extrairMensagemErro(
+          error,
+          "Não foi possível calcular e salvar o gasto."
+        )
+      );
+    } finally {
+      setSalvando(false);
+    }
+  }
+
+  function confirmarExclusao(item: CalculoCombustivelResponse) {
+    Alert.alert(
+      "Excluir cálculo",
+      "Deseja remover este registro do histórico?",
+      [
+        { text: "Cancelar", style: "cancel" },
+        {
+          text: "Excluir",
+          style: "destructive",
+          onPress: () => excluirCalculo(item.uuid),
+        },
+      ]
+    );
+  }
+
+  async function excluirCalculo(uuid: string) {
+    try {
+      setDeletandoUuid(uuid);
+      await deletarCalculoCombustivel(uuid);
+      setHistorico((prev) => prev.filter((item) => item.uuid !== uuid));
+    } catch (error) {
+      console.error("Erro ao excluir cálculo:", error);
+      Alert.alert(
+        "Erro",
+        extrairMensagemErro(error, "Não foi possível excluir o cálculo.")
+      );
+    } finally {
+      setDeletandoUuid(null);
+    }
   }
 
   return (
-    <View style={{ flex: 1 }}>
+    <View style={{ flex: 1, backgroundColor: "#fff" }}>
       <Stack.Screen
         options={{
           title: "Combustível",
@@ -469,11 +591,12 @@ export default function CalcCombustivel() {
         }}
       />
 
-      <View style={styles.container}>
+      <ScrollView
+        contentContainerStyle={styles.container}
+        keyboardShouldPersistTaps="handled"
+      >
         <View style={styles.card}>
-          <Text style={styles.title}>
-            Calculadora de Combustível
-          </Text>
+          <Text style={styles.title}>Calculadora de Combustível</Text>
 
           <Text style={styles.subtitulo}>LOCAL DE ORIGEM</Text>
 
@@ -498,6 +621,7 @@ export default function CalcCombustivel() {
             carregando={carregandoOrigem}
             onSelecionar={(cidade) => {
               setCidadeOrigem(cidade);
+              setCoordOrigem(null);
               setDistancia("");
               setErroDistancia("");
               setResultado(null);
@@ -527,6 +651,7 @@ export default function CalcCombustivel() {
             carregando={carregandoDestino}
             onSelecionar={(cidade) => {
               setCidadeDestino(cidade);
+              setCoordDestino(null);
               setDistancia("");
               setErroDistancia("");
               setResultado(null);
@@ -534,10 +659,7 @@ export default function CalcCombustivel() {
           />
 
           <TouchableOpacity
-            style={[
-              styles.buttonGreen,
-              carregando && styles.buttonDisabled,
-            ]}
+            style={[styles.buttonGreen, carregando && styles.buttonDisabled]}
             onPress={calcularDistancia}
             disabled={carregando}
           >
@@ -549,24 +671,14 @@ export default function CalcCombustivel() {
           </TouchableOpacity>
 
           {erroDistancia !== "" && (
-            <Text style={styles.erroDistancia}>
-              Erro: {erroDistancia}
-            </Text>
+            <Text style={styles.erroDistancia}>Erro: {erroDistancia}</Text>
           )}
 
           <Text style={styles.label}>Distância (km)</Text>
 
-          <View
-            style={[
-              styles.input,
-              styles.disabled,
-              styles.campoDistancia,
-            ]}
-          >
+          <View style={[styles.input, styles.disabled, styles.campoDistancia]}>
             <Text style={styles.textoDistancia}>
-              {distancia
-                ? `${distancia} km`
-                : "A distância aparecerá aqui"}
+              {distancia ? `${distancia} km` : "A distância aparecerá aqui"}
             </Text>
           </View>
 
@@ -578,9 +690,7 @@ export default function CalcCombustivel() {
             placeholderTextColor="#555"
             style={styles.input}
             value={consumo}
-            onChangeText={(text) =>
-              setConsumo(text.replace(/[^0-9,]/g, ""))
-            }
+            onChangeText={(text) => setConsumo(text.replace(/[^0-9,]/g, ""))}
           />
 
           <Text style={styles.label}>Preço (R$)</Text>
@@ -591,41 +701,91 @@ export default function CalcCombustivel() {
             placeholderTextColor="#555"
             style={styles.input}
             value={preco}
-            onChangeText={(text) =>
-              setPreco(text.replace(/[^0-9,]/g, ""))
-            }
+            onChangeText={(text) => setPreco(text.replace(/[^0-9,]/g, ""))}
           />
 
           <TouchableOpacity
-            style={styles.buttonBlue}
+            style={[styles.buttonBlue, salvando && styles.buttonDisabled]}
             onPress={calcular}
+            disabled={salvando}
           >
-            <Text style={styles.buttonText}>Calcular gasto</Text>
+            <Text style={styles.buttonText}>
+              {salvando ? "Calculando e salvando..." : "Calcular gasto"}
+            </Text>
           </TouchableOpacity>
 
           {resultado && (
             <View style={styles.result}>
-              <Text style={styles.resultText}>
-                Litros: {resultado.litros} L
-              </Text>
-
-              <Text style={styles.resultText}>
-                Total: R$ {resultado.valor}
-              </Text>
+              <Text style={styles.resultText}>Litros: {resultado.litros} L</Text>
+              <Text style={styles.resultText}>Total: R$ {resultado.valor}</Text>
             </View>
           )}
         </View>
-      </View>
+
+        <View style={styles.historicoContainer}>
+          <Text style={styles.historicoTitulo}>Histórico de Cálculos</Text>
+
+          {carregandoHistorico ? (
+            <ActivityIndicator
+              color="#1e3a8a"
+              style={{ marginVertical: 20 }}
+            />
+          ) : historico.length === 0 ? (
+            <Text style={styles.historicoVazio}>
+              Nenhum cálculo salvo ainda.
+            </Text>
+          ) : (
+            historico.map((item) => (
+              <View key={item.uuid} style={styles.historicoCard}>
+                <View style={styles.historicoTopo}>
+                  <Text style={styles.historicoRota}>
+                    {item.enderecoOrigem || "Origem"} →{" "}
+                    {item.enderecoDestino || "Destino"}
+                  </Text>
+
+                  <TouchableOpacity
+                    style={[
+                      styles.botaoExcluir,
+                      deletandoUuid === item.uuid && styles.buttonDisabled,
+                    ]}
+                    disabled={deletandoUuid === item.uuid}
+                    onPress={() => confirmarExclusao(item)}
+                  >
+                    <Text style={styles.botaoExcluirTexto}>
+                      {deletandoUuid === item.uuid ? "..." : "Excluir"}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+
+                <Text style={styles.historicoData}>
+                  {formatarDataHora(item.dataCalculo)}
+                </Text>
+
+                <Text style={styles.historicoDetalhe}>
+                  Distância: {Number(item.distanciaKm).toFixed(2)} km | Consumo:{" "}
+                  {Number(item.consumoMedio).toFixed(2)} km/L | Preço: R${" "}
+                  {Number(item.precoLitro).toFixed(2)}
+                </Text>
+
+                <Text style={styles.historicoResumo}>
+                  {Number(item.litrosEstimados).toFixed(2)} L • R${" "}
+                  {Number(item.custoEstimado).toFixed(2)}
+                </Text>
+              </View>
+            ))
+          )}
+        </View>
+      </ScrollView>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
-    flex: 1,
+    flexGrow: 1,
     backgroundColor: "#fff",
-    justifyContent: "center",
     padding: 20,
+    paddingBottom: 36,
   },
   card: {
     backgroundColor: "#1e3a8a",
@@ -731,6 +891,67 @@ const styles = StyleSheet.create({
   resultText: {
     color: "#fff",
     fontWeight: "bold",
+  },
+  historicoContainer: {
+    marginTop: 24,
+  },
+  historicoTitulo: {
+    fontSize: 18,
+    fontWeight: "bold",
+    color: "#1e3a8a",
+    marginBottom: 12,
+  },
+  historicoVazio: {
+    color: "#64748b",
+    textAlign: "center",
+    paddingVertical: 16,
+  },
+  historicoCard: {
+    backgroundColor: "#f8fafc",
+    borderWidth: 1,
+    borderColor: "#cbd5e1",
+    borderRadius: 12,
+    padding: 14,
+    marginBottom: 12,
+  },
+  historicoTopo: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    gap: 8,
+  },
+  historicoRota: {
+    flex: 1,
+    fontSize: 15,
+    fontWeight: "bold",
+    color: "#0f172a",
+  },
+  botaoExcluir: {
+    backgroundColor: "#dc2626",
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 8,
+  },
+  botaoExcluirTexto: {
+    color: "#fff",
+    fontSize: 12,
+    fontWeight: "bold",
+  },
+  historicoData: {
+    fontSize: 12,
+    color: "#64748b",
+    marginTop: 4,
+    marginBottom: 6,
+  },
+  historicoDetalhe: {
+    fontSize: 13,
+    color: "#334155",
+    marginBottom: 6,
+  },
+  historicoResumo: {
+    fontSize: 15,
+    fontWeight: "bold",
+    color: "#1e3a8a",
   },
   modalFundo: {
     flex: 1,

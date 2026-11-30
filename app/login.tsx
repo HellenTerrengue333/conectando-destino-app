@@ -1,67 +1,73 @@
-
+import { AntDesign } from "@expo/vector-icons";
+import { useAudioPlayer, useAudioPlayerStatus } from "expo-audio";
+import * as Google from "expo-auth-session/providers/google";
+import { useRouter } from "expo-router";
+import * as WebBrowser from "expo-web-browser";
 import React, { useEffect, useState } from "react";
 import {
-  View,
+  ActivityIndicator,
+  Alert,
+  Image,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
-  StyleSheet,
-  Image,
+  View,
   useWindowDimensions,
-  ScrollView,
-  KeyboardAvoidingView,
-  Platform,
-  Alert,
-  ActivityIndicator,
 } from "react-native";
-import { useRouter } from "expo-router";
-import { AntDesign } from "@expo/vector-icons";
-import * as Google from "expo-auth-session/providers/google";
-import * as WebBrowser from "expo-web-browser";
-import { useAudioPlayer, useAudioPlayerStatus } from "expo-audio";
+import { useAuth } from "../context/AuthContext";
+import { mensagemDeErro } from "../services/api";
 
 WebBrowser.maybeCompleteAuthSession();
 
 const GOOGLE_ANDROID_CLIENT_ID =
   process.env.EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID;
+const GOOGLE_WEB_CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID;
+const GOOGLE_IOS_CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID;
 
-const GOOGLE_WEB_CLIENT_ID =
-  process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID;
-
-const GOOGLE_IOS_CLIENT_ID =
-  process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID;
-
-type UsuarioGoogle = {
-  id: string;
-  name: string;
-  email: string;
-  picture?: string;
-  verified_email?: boolean;
-};
+function exibirAlerta(titulo: string, mensagem: string) {
+  if (Platform.OS === "web") {
+    window.alert(`${titulo}\n\n${mensagem}`);
+  } else {
+    Alert.alert(titulo, mensagem);
+  }
+}
 
 export default function Login() {
   const router = useRouter();
+  const { entrar, entrarComGoogle } = useAuth();
   const { width, height } = useWindowDimensions();
 
-  const buzina = useAudioPlayer(
-    require("../assets/sounds/buzina.mp3")
-  );
-
+  const buzina = useAudioPlayer(require("../assets/sounds/buzina.mp3"));
   const audioStatus = useAudioPlayerStatus(buzina);
 
   const [email, setEmail] = useState("");
   const [senha, setSenha] = useState("");
+  const [enviando, setEnviando] = useState(false);
   const [tocandoBuzina, setTocandoBuzina] = useState(false);
   const [autenticandoGoogle, setAutenticandoGoogle] = useState(false);
+  const [proximaRota, setProximaRota] = useState<"/home" | "/completar-perfil">(
+    "/home"
+  );
 
-  const [usuarioGoogle, setUsuarioGoogle] =
-    useState<UsuarioGoogle | null>(null);
+  const googleConfigurado = Boolean(
+    Platform.OS === "web"
+      ? GOOGLE_WEB_CLIENT_ID
+      : Platform.OS === "ios"
+        ? GOOGLE_IOS_CLIENT_ID || GOOGLE_WEB_CLIENT_ID
+        : GOOGLE_ANDROID_CLIENT_ID || GOOGLE_WEB_CLIENT_ID
+  );
 
-  const [request, response, promptAsync] = Google.useAuthRequest({
-    androidClientId: GOOGLE_ANDROID_CLIENT_ID,
-    webClientId: GOOGLE_WEB_CLIENT_ID,
-    iosClientId: GOOGLE_IOS_CLIENT_ID,
-    scopes: ["openid", "profile", "email"],
+  const [request, response, promptAsync] = Google.useIdTokenAuthRequest({
+    clientId: GOOGLE_WEB_CLIENT_ID || "nao-configurado",
+    webClientId: GOOGLE_WEB_CLIENT_ID || "nao-configurado",
+    androidClientId:
+      GOOGLE_ANDROID_CLIENT_ID || GOOGLE_WEB_CLIENT_ID || "nao-configurado",
+    iosClientId:
+      GOOGLE_IOS_CLIENT_ID || GOOGLE_WEB_CLIENT_ID || "nao-configurado",
     selectAccount: true,
   });
 
@@ -76,14 +82,12 @@ export default function Login() {
 
       if (response.type === "error") {
         setAutenticandoGoogle(false);
-
-        Alert.alert(
+        exibirAlerta(
           "Erro no Google",
           response.error?.message ||
             response.params?.error_description ||
             "Não foi possível autenticar sua conta Google."
         );
-
         return;
       }
 
@@ -93,55 +97,18 @@ export default function Login() {
       }
 
       try {
-        const accessToken = response.authentication?.accessToken;
+        const idToken =
+          response.params?.id_token || response.authentication?.idToken;
 
-        if (!accessToken) {
+        if (!idToken) {
           throw new Error(
-            "O Google não retornou o token de autenticação. Confira os clientes OAuth."
+            "O Google não retornou o idToken. Confira a configuração do Web Client ID."
           );
         }
 
-        const respostaUsuario = await fetch(
-          "https://www.googleapis.com/oauth2/v2/userinfo",
-          {
-            headers: {
-              Authorization: `Bearer ${accessToken}`,
-            },
-          }
-        );
-
-        if (!respostaUsuario.ok) {
-          throw new Error(
-            "Não foi possível obter os dados da sua conta Google."
-          );
-        }
-
-        const usuario: UsuarioGoogle = await respostaUsuario.json();
-
-        if (!usuario.id || !usuario.email) {
-          throw new Error(
-            "O Google não retornou os dados necessários da conta."
-          );
-        }
-
-        setUsuarioGoogle(usuario);
-
-        console.log("Autenticação Google concluída:", {
-          id: usuario.id,
-          nome: usuario.name,
-          email: usuario.email,
-        });
-
-        router.replace("/home");
+        await entrarComGoogle(idToken);
       } catch (error) {
-        console.error("Erro na autenticação Google:", error);
-
-        Alert.alert(
-          "Falha no login",
-          error instanceof Error
-            ? error.message
-            : "Não foi possível concluir o login com Google."
-        );
+        exibirAlerta("Falha no login", mensagemDeErro(error));
       } finally {
         setAutenticandoGoogle(false);
       }
@@ -155,88 +122,65 @@ export default function Login() {
 
     if (audioStatus.didJustFinish) {
       setTocandoBuzina(false);
-      router.replace("/home");
+      router.replace(proximaRota);
     }
-  }, [audioStatus.didJustFinish, tocandoBuzina]);
+  }, [audioStatus.didJustFinish, tocandoBuzina, proximaRota, router]);
 
-  async function entrar() {
-    if (!email.trim() || !senha || tocandoBuzina) {
+  async function handleEntrar() {
+    if (enviando || tocandoBuzina || autenticandoGoogle) return;
+
+    if (!email.trim() || !senha) {
+      exibirAlerta("Atenção", "Preencha seu e-mail e sua senha.");
       return;
     }
 
     try {
-      setTocandoBuzina(true);
-      buzina.seekTo(0);
-      buzina.play();
+      setEnviando(true);
+      const sessaoCriada = await entrar(email.trim().toLowerCase(), senha);
+      const destino = sessaoCriada.perfilCompleto
+        ? "/home"
+        : "/completar-perfil";
+      setProximaRota(destino);
+
+      try {
+        setTocandoBuzina(true);
+        buzina.seekTo(0);
+        buzina.play();
+      } catch {
+        setTocandoBuzina(false);
+        router.replace(destino);
+      }
     } catch (error) {
-      setTocandoBuzina(false);
-      router.replace("/home");
+      exibirAlerta("Erro ao entrar", mensagemDeErro(error));
+    } finally {
+      setEnviando(false);
     }
   }
 
-  async function entrarComGoogle() {
-    if (!request || autenticandoGoogle || tocandoBuzina) {
-      return;
-    }
-
-    if (
-      Platform.OS === "android" &&
-      !GOOGLE_ANDROID_CLIENT_ID
-    ) {
-      Alert.alert(
-        "Configuração necessária",
-        "O ID OAuth do Android não foi configurado no arquivo .env."
+  async function handleEntrarComGoogle() {
+    if (!googleConfigurado) {
+      exibirAlerta(
+        "Login com Google",
+        "Configure EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID no arquivo .env e reinicie o Expo."
       );
       return;
     }
 
-    if (Platform.OS === "web" && !GOOGLE_WEB_CLIENT_ID) {
-      Alert.alert(
-        "Configuração necessária",
-        "O ID OAuth da Web não foi configurado no arquivo .env."
-      );
-      return;
-    }
+    if (!request || autenticandoGoogle || tocandoBuzina || enviando) return;
 
     try {
       setAutenticandoGoogle(true);
-
-      const resultado = await promptAsync();
-
-      if (
-        resultado.type === "cancel" ||
-        resultado.type === "dismiss"
-      ) {
-        setAutenticandoGoogle(false);
-      } else if (resultado.type === "error") {
-        setAutenticandoGoogle(false);
-
-        Alert.alert(
-          "Erro no Google",
-          resultado.error?.message ||
-            resultado.params?.error_description ||
-            "Não foi possível entrar com Google."
-        );
-      }
-    } catch (error) {
+      await promptAsync();
+    } catch {
       setAutenticandoGoogle(false);
-
-      console.error("Erro ao abrir autenticação Google:", error);
-
-      Alert.alert(
-        "Erro",
-        "Não foi possível abrir a autenticação do Google."
-      );
+      exibirAlerta("Erro", "Não foi possível abrir a autenticação do Google.");
     }
   }
 
   const isMobile = width < 768;
   const isSmallMobile = width < 380;
-
-  const imageHeight = Math.min(
-    Math.max(height * 0.32, 150),
-    300
-  );
+  const imageHeight = Math.min(Math.max(height * 0.32, 150), 300);
+  const bloqueado = enviando || tocandoBuzina || autenticandoGoogle;
 
   return (
     <KeyboardAvoidingView
@@ -246,9 +190,7 @@ export default function Login() {
       <ScrollView
         contentContainerStyle={[
           styles.container,
-          isMobile
-            ? styles.containerMobile
-            : styles.containerDesktop,
+          isMobile ? styles.containerMobile : styles.containerDesktop,
         ]}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
@@ -256,9 +198,7 @@ export default function Login() {
         <View
           style={[
             styles.left,
-            isMobile
-              ? { height: imageHeight, flex: 0 }
-              : styles.leftDesktop,
+            isMobile ? { height: imageHeight, flex: 0 } : styles.leftDesktop,
           ]}
         >
           <Image
@@ -272,22 +212,12 @@ export default function Login() {
           style={[
             styles.right,
             isMobile ? styles.rightMobile : styles.rightDesktop,
-            {
-              paddingHorizontal: isSmallMobile ? 16 : 24,
-            },
+            { paddingHorizontal: isSmallMobile ? 16 : 24 },
           ]}
         >
-          <View
-            style={[
-              styles.card,
-              { maxWidth: isMobile ? 460 : 430 },
-            ]}
-          >
+          <View style={[styles.card, { maxWidth: isMobile ? 460 : 430 }]}>
             <Text style={styles.title}>Bem-vindo</Text>
-
-            <Text style={styles.subtitle}>
-              Faça login na sua conta
-            </Text>
+            <Text style={styles.subtitle}>Faça login na sua conta</Text>
 
             <TextInput
               placeholder="seuemail@exemplo.com"
@@ -298,6 +228,7 @@ export default function Login() {
               autoCapitalize="none"
               autoCorrect={false}
               placeholderTextColor="#999"
+              editable={!bloqueado}
             />
 
             <TextInput
@@ -307,30 +238,30 @@ export default function Login() {
               onChangeText={setSenha}
               secureTextEntry
               placeholderTextColor="#999"
+              editable={!bloqueado}
             />
 
             <TouchableOpacity
               onPress={() => router.push("/recuperarSenha")}
               style={styles.forgotContainer}
-              disabled={tocandoBuzina || autenticandoGoogle}
+              disabled={bloqueado}
             >
-              <Text style={styles.forgot}>
-                Esqueceu sua senha?
-              </Text>
+              <Text style={styles.forgot}>Esqueceu sua senha?</Text>
             </TouchableOpacity>
 
             <TouchableOpacity
-              style={[
-                styles.button,
-                tocandoBuzina && styles.buttonDisabled,
-              ]}
-              onPress={entrar}
+              style={[styles.button, bloqueado && styles.buttonDisabled]}
+              onPress={handleEntrar}
               activeOpacity={0.85}
-              disabled={tocandoBuzina || autenticandoGoogle}
+              disabled={bloqueado}
             >
-              <Text style={styles.buttonText}>
-                {tocandoBuzina ? "Aguarde..." : "Entrar"}
-              </Text>
+              {enviando ? (
+                <ActivityIndicator color="#FFFFFF" />
+              ) : (
+                <Text style={styles.buttonText}>
+                  {tocandoBuzina ? "Aguarde..." : "Entrar"}
+                </Text>
+              )}
             </TouchableOpacity>
 
             <View style={styles.separator}>
@@ -344,48 +275,42 @@ export default function Login() {
                 styles.google,
                 autenticandoGoogle && styles.buttonDisabled,
               ]}
-              onPress={entrarComGoogle}
-              disabled={
-                !request ||
-                autenticandoGoogle ||
-                tocandoBuzina
-              }
+              onPress={handleEntrarComGoogle}
+              disabled={!request || bloqueado}
               activeOpacity={0.8}
             >
               {autenticandoGoogle ? (
                 <ActivityIndicator color="#DB4437" />
               ) : (
-                <AntDesign
-                  name="google"
-                  size={20}
-                  color="#DB4437"
-                />
+                <AntDesign name="google" size={20} color="#DB4437" />
               )}
 
               <Text style={styles.googleText}>
-                {autenticandoGoogle
-                  ? "Autenticando..."
-                  : "Entrar com Google"}
+                {autenticandoGoogle ? "Autenticando..." : "Entrar com Google"}
               </Text>
             </TouchableOpacity>
 
             <TouchableOpacity
               onPress={() => router.push("/")}
-              disabled={tocandoBuzina || autenticandoGoogle}
+              disabled={bloqueado}
             >
-              <Text style={styles.link}>
-                Não tem uma conta? Cadastre-se
-              </Text>
+              <Text style={styles.link}>Não tem uma conta? Cadastre-se</Text>
             </TouchableOpacity>
           </View>
 
           <Text style={styles.footer}>
             Ao continuar, você concorda com nossos{" "}
-            <Text style={styles.linkFooter}>
+            <Text
+              style={styles.linkFooter}
+              onPress={() => router.push("/termos")}
+            >
               Termos de Serviço
-            </Text>
-            {" "}e{" "}
-            <Text style={styles.linkFooter}>
+            </Text>{" "}
+            e{" "}
+            <Text
+              style={styles.linkFooter}
+              onPress={() => router.push("/privacidade")}
+            >
               Política de Privacidade
             </Text>
           </Text>
@@ -396,59 +321,21 @@ export default function Login() {
 }
 
 const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: "#FFFFFF",
-  },
-
-  container: {
-    flexGrow: 1,
-    width: "100%",
-  },
-
-  containerMobile: {
-    flexDirection: "column",
-    alignItems: "stretch",
-  },
-
-  containerDesktop: {
-    flexDirection: "row",
-    minHeight: "100%",
-  },
-
-  left: {
-    backgroundColor: "#0A3D91",
-    overflow: "hidden",
-  },
-
-  leftDesktop: {
-    flex: 1,
-    minHeight: 550,
-  },
-
-  image: {
-    width: "100%",
-    height: "100%",
-  },
-
+  screen: { flex: 1, backgroundColor: "#FFFFFF" },
+  container: { flexGrow: 1, width: "100%" },
+  containerMobile: { flexDirection: "column", alignItems: "stretch" },
+  containerDesktop: { flexDirection: "row", minHeight: "100%" },
+  left: { backgroundColor: "#0A3D91", overflow: "hidden" },
+  leftDesktop: { flex: 1, minHeight: 550 },
+  image: { width: "100%", height: "100%" },
   right: {
     backgroundColor: "#FFFFFF",
     alignItems: "center",
     justifyContent: "center",
     width: "100%",
   },
-
-  rightMobile: {
-    flex: 1,
-    paddingTop: 28,
-    paddingBottom: 24,
-  },
-
-  rightDesktop: {
-    flex: 1,
-    paddingVertical: 40,
-  },
-
+  rightMobile: { flex: 1, paddingTop: 28, paddingBottom: 24 },
+  rightDesktop: { flex: 1, paddingVertical: 40 },
   card: {
     width: "100%",
     alignSelf: "center",
@@ -457,14 +344,10 @@ const styles = StyleSheet.create({
     padding: 24,
     elevation: 5,
     shadowColor: "#000000",
-    shadowOffset: {
-      width: 0,
-      height: 3,
-    },
+    shadowOffset: { width: 0, height: 3 },
     shadowOpacity: 0.08,
     shadowRadius: 12,
   },
-
   title: {
     fontSize: 27,
     fontWeight: "bold",
@@ -472,14 +355,12 @@ const styles = StyleSheet.create({
     color: "#0A3D91",
     marginBottom: 8,
   },
-
   subtitle: {
     fontSize: 14,
     textAlign: "center",
     marginBottom: 26,
     color: "#777777",
   },
-
   input: {
     width: "100%",
     minHeight: 52,
@@ -492,19 +373,12 @@ const styles = StyleSheet.create({
     fontSize: 15,
     color: "#222222",
   },
-
   forgotContainer: {
     alignSelf: "flex-end",
     paddingVertical: 5,
     marginBottom: 14,
   },
-
-  forgot: {
-    color: "#2563EB",
-    fontSize: 13,
-    fontWeight: "500",
-  },
-
+  forgot: { color: "#2563EB", fontSize: 13, fontWeight: "500" },
   button: {
     width: "100%",
     minHeight: 52,
@@ -514,36 +388,16 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-
-  buttonDisabled: {
-    opacity: 0.7,
-  },
-
-  buttonText: {
-    color: "#FFFFFF",
-    fontSize: 16,
-    fontWeight: "bold",
-  },
-
+  buttonDisabled: { opacity: 0.7 },
+  buttonText: { color: "#FFFFFF", fontSize: 16, fontWeight: "bold" },
   separator: {
     flexDirection: "row",
     alignItems: "center",
     marginVertical: 22,
     width: "100%",
   },
-
-  line: {
-    flex: 1,
-    height: 1,
-    backgroundColor: "#E1E5EB",
-  },
-
-  sepText: {
-    marginHorizontal: 12,
-    color: "#777777",
-    fontSize: 12,
-  },
-
+  line: { flex: 1, height: 1, backgroundColor: "#E1E5EB" },
+  sepText: { marginHorizontal: 12, color: "#777777", fontSize: 12 },
   google: {
     width: "100%",
     minHeight: 50,
@@ -557,13 +411,7 @@ const styles = StyleSheet.create({
     gap: 10,
     backgroundColor: "#FFFFFF",
   },
-
-  googleText: {
-    color: "#333333",
-    fontSize: 14,
-    fontWeight: "600",
-  },
-
+  googleText: { color: "#333333", fontSize: 14, fontWeight: "600" },
   link: {
     textAlign: "center",
     marginTop: 22,
@@ -571,7 +419,6 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: "500",
   },
-
   footer: {
     width: "100%",
     maxWidth: 430,
@@ -582,9 +429,5 @@ const styles = StyleSheet.create({
     color: "#888888",
     paddingHorizontal: 8,
   },
-
-  linkFooter: {
-    color: "#0A3D91",
-    textDecorationLine: "underline",
-  },
+  linkFooter: { color: "#0A3D91", textDecorationLine: "underline" },
 });

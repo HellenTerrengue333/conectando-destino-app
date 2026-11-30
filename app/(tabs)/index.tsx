@@ -1,10 +1,10 @@
-
 import { FontAwesome5 } from "@expo/vector-icons";
 import * as Google from "expo-auth-session/providers/google";
-import { Stack, useRouter, Link } from "expo-router";
+import { Link, Stack, useRouter } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import { useEffect, useRef, useState } from "react";
 import {
+  ActivityIndicator,
   Alert,
   Animated,
   Easing,
@@ -19,11 +19,27 @@ import {
   View,
   useWindowDimensions,
 } from "react-native";
+import { useAuth } from "../../context/AuthContext";
+import { mensagemDeErro } from "../../services/api";
 
 WebBrowser.maybeCompleteAuthSession();
 
+const GOOGLE_ANDROID_CLIENT_ID =
+  process.env.EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID;
+const GOOGLE_WEB_CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID;
+const GOOGLE_IOS_CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID;
+
+function exibirAlerta(titulo: string, mensagem: string) {
+  if (Platform.OS === "web") {
+    window.alert(`${titulo}\n\n${mensagem}`);
+  } else {
+    Alert.alert(titulo, mensagem);
+  }
+}
+
 export default function Register() {
   const router = useRouter();
+  const { registrar, entrarComGoogle } = useAuth();
   const { width, height } = useWindowDimensions();
 
   const [nome, setNome] = useState("");
@@ -31,17 +47,27 @@ export default function Register() {
   const [senha, setSenha] = useState("");
   const [confirmarSenha, setConfirmarSenha] = useState("");
   const [aceitouTermos, setAceitouTermos] = useState(false);
+  const [enviando, setEnviando] = useState(false);
+  const [autenticandoGoogle, setAutenticandoGoogle] = useState(false);
 
   const translateX = useRef(new Animated.Value(0)).current;
 
-  const redirectUri = "https://auth.expo.io/@ryana/conectandodestinoapp";
+  const googleConfigurado = Boolean(
+    Platform.OS === "web"
+      ? GOOGLE_WEB_CLIENT_ID
+      : Platform.OS === "ios"
+        ? GOOGLE_IOS_CLIENT_ID || GOOGLE_WEB_CLIENT_ID
+        : GOOGLE_ANDROID_CLIENT_ID || GOOGLE_WEB_CLIENT_ID
+  );
 
-  const [request, response, promptAsync] = Google.useAuthRequest({
-    clientId:
-      "1022953246062-lgavlvlkq7m4u65p01b03t73rrmg8hv.apps.googleusercontent.com",
-    webClientId:
-      "1022953246062-lgavlvlkq7m4u65p01b03t73rrmg8hv.apps.googleusercontent.com",
-    redirectUri,
+  const [request, response, promptAsync] = Google.useIdTokenAuthRequest({
+    clientId: GOOGLE_WEB_CLIENT_ID || "nao-configurado",
+    webClientId: GOOGLE_WEB_CLIENT_ID || "nao-configurado",
+    androidClientId:
+      GOOGLE_ANDROID_CLIENT_ID || GOOGLE_WEB_CLIENT_ID || "nao-configurado",
+    iosClientId:
+      GOOGLE_IOS_CLIENT_ID || GOOGLE_WEB_CLIENT_ID || "nao-configurado",
+    selectAccount: true,
   });
 
   const isSmallMobile = width < 380;
@@ -66,45 +92,102 @@ export default function Register() {
   }, [width, translateX]);
 
   useEffect(() => {
-    if (response?.type === "success") {
-      router.replace("/home");
+    async function processarGoogle() {
+      if (!response) return;
+
+      if (response.type === "cancel" || response.type === "dismiss") {
+        setAutenticandoGoogle(false);
+        return;
+      }
+
+      if (response.type === "error") {
+        setAutenticandoGoogle(false);
+        exibirAlerta(
+          "Erro no Google",
+          response.error?.message || "Não foi possível autenticar com o Google."
+        );
+        return;
+      }
+
+      if (response.type === "success") {
+        try {
+          const idToken =
+            response.params?.id_token || response.authentication?.idToken;
+
+          if (!idToken) {
+            throw new Error(
+              "Token de identidade do Google não recebido. Verifique o Web Client ID."
+            );
+          }
+
+          await entrarComGoogle(idToken);
+        } catch (erro) {
+          exibirAlerta("Falha no cadastro com Google", mensagemDeErro(erro));
+        } finally {
+          setAutenticandoGoogle(false);
+        }
+      }
     }
-  }, [response, router]);
 
-  const validarSenha = (senha: string) => {
-    const regex = /^(?=.*[A-Z])(?=.*[!@#$%^&*(),.?":{}|<>]).{1,10}$/;
-    return regex.test(senha);
-  };
+    processarGoogle();
+  }, [response]);
 
-  const handleRegister = () => {
+  const handleRegister = async () => {
+    if (enviando || autenticandoGoogle) return;
+
     if (!nome.trim() || !email.trim() || !senha || !confirmarSenha) {
-      Alert.alert("Erro", "Preencha todos os campos");
+      exibirAlerta("Atenção", "Preencha todos os campos.");
       return;
     }
 
-    if (!validarSenha(senha)) {
-      Alert.alert(
-        "Senha inválida",
-        "Máximo 10 caracteres, 1 letra maiúscula e 1 caractere especial"
-      );
+    if (senha.length < 8) {
+      exibirAlerta("Senha inválida", "A senha deve ter pelo menos 8 caracteres.");
       return;
     }
 
     if (senha !== confirmarSenha) {
-      Alert.alert("Erro", "As senhas não coincidem");
+      exibirAlerta("Erro", "As senhas não coincidem.");
       return;
     }
 
     if (!aceitouTermos) {
-      Alert.alert(
+      exibirAlerta(
         "Aceite obrigatório",
         "Você precisa ler e aceitar os Termos de Uso e a Política de Privacidade para continuar."
       );
       return;
     }
 
-    Alert.alert("Sucesso", "Conta criada!");
-    router.replace("/login");
+    try {
+      setEnviando(true);
+      await registrar({
+        nomeCompleto: nome.trim(),
+        email: email.trim().toLowerCase(),
+        senha,
+      });
+    } catch (erro) {
+      exibirAlerta("Erro no cadastro", mensagemDeErro(erro));
+    } finally {
+      setEnviando(false);
+    }
+  };
+
+  const handleGooglePress = async () => {
+    if (!googleConfigurado) {
+      exibirAlerta(
+        "Login com Google",
+        "Configure EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID no arquivo .env e reinicie o Expo."
+      );
+      return;
+    }
+    if (!request || enviando || autenticandoGoogle) return;
+    try {
+      setAutenticandoGoogle(true);
+      await promptAsync();
+    } catch {
+      setAutenticandoGoogle(false);
+      exibirAlerta("Erro", "Não foi possível abrir o login com Google.");
+    }
   };
 
   return (
@@ -116,10 +199,7 @@ export default function Register() {
         behavior={Platform.OS === "ios" ? "padding" : "height"}
       >
         <ScrollView
-          contentContainerStyle={[
-            styles.scrollContent,
-            { minHeight: height },
-          ]}
+          contentContainerStyle={[styles.scrollContent, { minHeight: height }]}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
@@ -152,10 +232,7 @@ export default function Register() {
                 </View>
 
                 <Animated.View
-                  style={[
-                    styles.caminhaoRow,
-                    { transform: [{ translateX }] },
-                  ]}
+                  style={[styles.caminhaoRow, { transform: [{ translateX }] }]}
                 >
                   {[1, 2, 3, 4, 5].map((item) => (
                     <FontAwesome5
@@ -170,10 +247,7 @@ export default function Register() {
               </View>
 
               <Text style={styles.title}>Criar Conta</Text>
-
-              <Text style={styles.subtitle}>
-                Preencha seus dados para começar
-              </Text>
+              <Text style={styles.subtitle}>Preencha seus dados para começar</Text>
 
               <TextInput
                 style={styles.input}
@@ -182,6 +256,7 @@ export default function Register() {
                 value={nome}
                 onChangeText={setNome}
                 autoCapitalize="words"
+                editable={!enviando && !autenticandoGoogle}
               />
 
               <TextInput
@@ -192,20 +267,19 @@ export default function Register() {
                 onChangeText={setEmail}
                 keyboardType="email-address"
                 autoCapitalize="none"
+                autoCorrect={false}
+                editable={!enviando && !autenticandoGoogle}
               />
 
               <TextInput
                 style={styles.input}
-                placeholder="Senha"
+                placeholder="Senha (mínimo 8 caracteres)"
                 placeholderTextColor="#999"
                 value={senha}
                 onChangeText={setSenha}
                 secureTextEntry
+                editable={!enviando && !autenticandoGoogle}
               />
-
-              <Text style={styles.infoSenha}>
-                Máx. 10 caracteres, 1 letra maiúscula e 1 caractere especial
-              </Text>
 
               <TextInput
                 style={styles.input}
@@ -214,9 +288,9 @@ export default function Register() {
                 value={confirmarSenha}
                 onChangeText={setConfirmarSenha}
                 secureTextEntry
+                editable={!enviando && !autenticandoGoogle}
               />
 
-              {/* ACEITE DOS TERMOS */}
               <View style={styles.termosContainer}>
                 <TouchableOpacity
                   style={[
@@ -225,43 +299,39 @@ export default function Register() {
                   ]}
                   onPress={() => setAceitouTermos(!aceitouTermos)}
                   activeOpacity={0.8}
+                  disabled={enviando || autenticandoGoogle}
                 >
                   {aceitouTermos && (
-                    <FontAwesome5
-                      name="check"
-                      size={12}
-                      color="#ffffff"
-                    />
+                    <FontAwesome5 name="check" size={12} color="#ffffff" />
                   )}
                 </TouchableOpacity>
 
                 <View style={styles.termosTextoContainer}>
                   <Text style={styles.termosTexto}>
                     Li e concordo com os{" "}
-                    <Link
-                      href="/termos"
-                      style={styles.termosDestaque}
-                    >
+                    <Link href="/termos" style={styles.termosDestaque}>
                       Termos de Uso
-                    </Link>
-                    {" "}e a{" "}
-                    <Link
-                      href="/privacidade"
-                      style={styles.termosDestaque}
-                    >
+                    </Link>{" "}
+                    e a{" "}
+                    <Link href="/privacidade" style={styles.termosDestaque}>
                       Política de Privacidade
-                    </Link>
-                    {" "}do Conectando Destinos.
+                    </Link>{" "}
+                    do Conectando Destinos.
                   </Text>
                 </View>
               </View>
 
               <TouchableOpacity
-                style={styles.button}
+                style={[styles.button, enviando && { opacity: 0.7 }]}
                 onPress={handleRegister}
                 activeOpacity={0.85}
+                disabled={enviando || autenticandoGoogle}
               >
-                <Text style={styles.buttonText}>Cadastrar</Text>
+                {enviando ? (
+                  <ActivityIndicator color="#ffffff" />
+                ) : (
+                  <Text style={styles.buttonText}>Cadastrar</Text>
+                )}
               </TouchableOpacity>
 
               <View style={styles.separator}>
@@ -273,36 +343,37 @@ export default function Register() {
               <TouchableOpacity
                 style={[
                   styles.googleButton,
-                  !request && styles.googleButtonDisabled,
+                  (!request || autenticandoGoogle) && styles.googleButtonDisabled,
                 ]}
-                onPress={() => promptAsync()}
-                disabled={!request}
+                onPress={handleGooglePress}
+                disabled={!request || enviando || autenticandoGoogle}
                 activeOpacity={0.8}
               >
-                <Image
-                  source={{
-                    uri: "https://developers.google.com/identity/images/g-logo.png",
-                  }}
-                  style={styles.googleIcon}
-                />
+                {autenticandoGoogle ? (
+                  <ActivityIndicator color="#0a3d91" style={{ marginRight: 10 }} />
+                ) : (
+                  <Image
+                    source={{
+                      uri: "https://developers.google.com/identity/images/g-logo.png",
+                    }}
+                    style={styles.googleIcon}
+                  />
+                )}
                 <Text style={styles.googleText}>
-                  Entrar com Google
+                  {autenticandoGoogle ? "Autenticando..." : "Entrar com Google"}
                 </Text>
               </TouchableOpacity>
 
               <TouchableOpacity
                 onPress={() => router.replace("/login")}
                 activeOpacity={0.7}
+                disabled={enviando || autenticandoGoogle}
               >
-                <Text style={styles.link}>
-                  Já tem uma conta? Entrar
-                </Text>
+                <Text style={styles.link}>Já tem uma conta? Entrar</Text>
               </TouchableOpacity>
             </View>
 
-            <Text style={styles.footer}>
-              Conectando Destinos
-            </Text>
+            <Text style={styles.footer}>Conectando Destinos</Text>
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
@@ -311,15 +382,8 @@ export default function Register() {
 }
 
 const styles = StyleSheet.create({
-  keyboard: {
-    flex: 1,
-    backgroundColor: "#f1f5f9",
-  },
-
-  scrollContent: {
-    flexGrow: 1,
-  },
-
+  keyboard: { flex: 1, backgroundColor: "#f1f5f9" },
+  scrollContent: { flexGrow: 1 },
   background: {
     flexGrow: 1,
     minHeight: "100%",
@@ -329,33 +393,23 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     backgroundColor: "#f1f5f9",
   },
-
   card: {
     backgroundColor: "#ffffff",
     borderRadius: 22,
     alignSelf: "center",
     elevation: 5,
     shadowColor: "#000",
-    shadowOffset: {
-      width: 0,
-      height: 4,
-    },
+    shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.08,
     shadowRadius: 12,
   },
-
-  logo: {
-    alignSelf: "center",
-    marginBottom: 5,
-  },
-
+  logo: { alignSelf: "center", marginBottom: 5 },
   estradaContainer: {
     height: 55,
     justifyContent: "center",
     marginBottom: 12,
     overflow: "hidden",
   },
-
   estrada: {
     height: 18,
     backgroundColor: "#263238",
@@ -363,13 +417,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     overflow: "hidden",
   },
-
-  faixa: {
-    height: 3,
-    width: "100%",
-    backgroundColor: "#ffffff",
-  },
-
+  faixa: { height: 3, width: "100%", backgroundColor: "#ffffff" },
   caminhaoRow: {
     position: "absolute",
     left: 0,
@@ -377,7 +425,6 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
   },
-
   title: {
     fontSize: 26,
     fontWeight: "800",
@@ -385,14 +432,12 @@ const styles = StyleSheet.create({
     textAlign: "center",
     marginBottom: 5,
   },
-
   subtitle: {
     fontSize: 14,
     color: "#64748b",
     textAlign: "center",
     marginBottom: 22,
   },
-
   input: {
     width: "100%",
     minHeight: 52,
@@ -406,15 +451,6 @@ const styles = StyleSheet.create({
     color: "#1e293b",
     marginBottom: 12,
   },
-
-  infoSenha: {
-    fontSize: 11,
-    color: "#64748b",
-    marginTop: -5,
-    marginBottom: 12,
-    paddingHorizontal: 3,
-  },
-
   termosContainer: {
     flexDirection: "row",
     alignItems: "flex-start",
@@ -422,7 +458,6 @@ const styles = StyleSheet.create({
     marginBottom: 8,
     paddingVertical: 8,
   },
-
   checkbox: {
     width: 21,
     height: 21,
@@ -434,28 +469,14 @@ const styles = StyleSheet.create({
     marginRight: 10,
     marginTop: 1,
   },
-
-  checkboxMarcado: {
-    backgroundColor: "#0a3d91",
-    borderColor: "#0a3d91",
-  },
-
-  termosTextoContainer: {
-    flex: 1,
-  },
-
-  termosTexto: {
-    fontSize: 12,
-    lineHeight: 19,
-    color: "#475569",
-  },
-
+  checkboxMarcado: { backgroundColor: "#0a3d91", borderColor: "#0a3d91" },
+  termosTextoContainer: { flex: 1 },
+  termosTexto: { fontSize: 12, lineHeight: 19, color: "#475569" },
   termosDestaque: {
     color: "#0a3d91",
     fontWeight: "700",
     textDecorationLine: "underline",
   },
-
   button: {
     width: "100%",
     minHeight: 52,
@@ -466,32 +487,15 @@ const styles = StyleSheet.create({
     marginTop: 8,
     elevation: 2,
   },
-
-  buttonText: {
-    color: "#ffffff",
-    fontSize: 16,
-    fontWeight: "700",
-  },
-
-  separator: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginVertical: 20,
-  },
-
-  line: {
-    flex: 1,
-    height: 1,
-    backgroundColor: "#e2e8f0",
-  },
-
+  buttonText: { color: "#ffffff", fontSize: 16, fontWeight: "700" },
+  separator: { flexDirection: "row", alignItems: "center", marginVertical: 20 },
+  line: { flex: 1, height: 1, backgroundColor: "#e2e8f0" },
   separatorText: {
     color: "#94a3b8",
     fontSize: 11,
     fontWeight: "600",
     marginHorizontal: 12,
   },
-
   googleButton: {
     width: "100%",
     minHeight: 50,
@@ -503,23 +507,9 @@ const styles = StyleSheet.create({
     borderColor: "#dbe2ea",
     borderRadius: 12,
   },
-
-  googleButtonDisabled: {
-    opacity: 0.5,
-  },
-
-  googleIcon: {
-    width: 20,
-    height: 20,
-    marginRight: 10,
-  },
-
-  googleText: {
-    color: "#334155",
-    fontSize: 14,
-    fontWeight: "600",
-  },
-
+  googleButtonDisabled: { opacity: 0.5 },
+  googleIcon: { width: 20, height: 20, marginRight: 10 },
+  googleText: { color: "#334155", fontSize: 14, fontWeight: "600" },
   link: {
     marginTop: 22,
     textAlign: "center",
@@ -527,7 +517,6 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: "600",
   },
-
   footer: {
     marginTop: 20,
     color: "#94a3b8",

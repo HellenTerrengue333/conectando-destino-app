@@ -1,63 +1,84 @@
-import React, { useState } from "react";
-import {
-  View,
-  Text,
-  FlatList,
-  StyleSheet,
-  Image,
-  TouchableOpacity,
-  TextInput,
-  Modal,
-} from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useFocusEffect } from "expo-router";
+import React, { useState } from "react";
+import {
+  ActivityIndicator,
+  Alert,
+  FlatList,
+  Image,
+  Modal,
+  Platform,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from "react-native";
+import { mensagemDeErro } from "../services/api";
+import {
+  atualizarCartaFrete,
+  CartaFreteResponse,
+  deletarCartaFrete,
+  listarCartasFrete,
+} from "../services/cartaFreteService";
 
-type Carta = {
-  id: number;
-  imagem: string | null;
-  destino: string;
-  data: string;
-  valor: string;
-  transportadora: string;
-  status: string;
-};
+const STORAGE_IMAGENS_KEY = "cartas_imagens_locais";
+
+function formatarDataBR(dataISO: string): string {
+  if (!dataISO) return "";
+  const [ano, mes, dia] = dataISO.split("-");
+  if (!ano || !mes || !dia) return dataISO;
+  return `${dia}/${mes}/${ano}`;
+}
+
+function formatarMoeda(valor: number): string {
+  return Number(valor ?? 0).toLocaleString("pt-BR", {
+    style: "currency",
+    currency: "BRL",
+  });
+}
+
+function formatarPeso(peso: number): string {
+  return `${Number(peso ?? 0).toLocaleString("pt-BR", {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
+  })} kg`;
+}
 
 export default function ListaCartas() {
-  const [cartas, setCartas] = useState<Carta[]>([]);
+  const [cartas, setCartas] = useState<CartaFreteResponse[]>([]);
+  const [imagensLocais, setImagensLocais] = useState<Record<string, string>>(
+    {}
+  );
+  const [carregando, setCarregando] = useState(true);
+  const [processandoUuid, setProcessandoUuid] = useState<string | null>(null);
   const [busca, setBusca] = useState("");
   const [modalVisivel, setModalVisivel] = useState(false);
-  const [idSelecionado, setIdSelecionado] = useState<number | null>(null);
+  const [uuidSelecionado, setUuidSelecionado] = useState<string | null>(null);
   const [imagemAberta, setImagemAberta] = useState<string | null>(null);
 
+  const exibirAlerta = (titulo: string, mensagem: string) => {
+    if (Platform.OS === "web") {
+      window.alert(`${titulo}\n\n${mensagem}`);
+      return;
+    }
+    Alert.alert(titulo, mensagem);
+  };
+
   async function carregar() {
+    setCarregando(true);
     try {
-      const dados = await AsyncStorage.getItem("cartas");
+      const [lista, imgsRaw] = await Promise.all([
+        listarCartasFrete(),
+        AsyncStorage.getItem(STORAGE_IMAGENS_KEY),
+      ]);
 
-      if (!dados) {
-        setCartas([]);
-        return;
-      }
-
-      const lista = JSON.parse(dados);
-
-      if (!Array.isArray(lista)) {
-        setCartas([]);
-        return;
-      }
-
-      const listaCorrigida = lista.map((c) => ({
-        id: c.id || Date.now(),
-        imagem: c.imagem || null,
-        destino: c.destino || "",
-        data: c.data || "",
-        valor: c.valor || "",
-        transportadora: c.transportadora || "",
-        status: c.status || "ativo",
-      }));
-
-      setCartas(listaCorrigida);
-    } catch {
-      setCartas([]);
+      setCartas(Array.isArray(lista) ? lista : []);
+      setImagensLocais(imgsRaw ? JSON.parse(imgsRaw) : {});
+    } catch (erro) {
+      exibirAlerta("Erro ao carregar cartas", mensagemDeErro(erro));
+    } finally {
+      setCarregando(false);
     }
   }
 
@@ -67,45 +88,78 @@ export default function ListaCartas() {
     }, [])
   );
 
-  function confirmarExclusao(id: number) {
-    setIdSelecionado(id);
+  function confirmarExclusao(uuid: string) {
+    setUuidSelecionado(uuid);
     setModalVisivel(true);
   }
 
   async function excluirConfirmado() {
-    if (idSelecionado === null) return;
+    if (!uuidSelecionado) return;
 
-    const novaLista = cartas.filter((item) => item.id !== idSelecionado);
-    setCartas(novaLista);
-    await AsyncStorage.setItem("cartas", JSON.stringify(novaLista));
-
+    const uuidParaExcluir = uuidSelecionado;
     setModalVisivel(false);
-    setIdSelecionado(null);
+    setUuidSelecionado(null);
+    setProcessandoUuid(uuidParaExcluir);
+
+    try {
+      await deletarCartaFrete(uuidParaExcluir);
+      setCartas((atual) =>
+        atual.filter((item) => item.uuid !== uuidParaExcluir)
+      );
+
+      if (imagensLocais[uuidParaExcluir]) {
+        const novoMapa = { ...imagensLocais };
+        delete novoMapa[uuidParaExcluir];
+        setImagensLocais(novoMapa);
+        await AsyncStorage.setItem(
+          STORAGE_IMAGENS_KEY,
+          JSON.stringify(novoMapa)
+        );
+      }
+    } catch (erro) {
+      exibirAlerta("Erro ao excluir", mensagemDeErro(erro));
+    } finally {
+      setProcessandoUuid(null);
+    }
   }
 
   function cancelar() {
     setModalVisivel(false);
-    setIdSelecionado(null);
+    setUuidSelecionado(null);
   }
 
-  async function alternarStatus(id: number) {
-    const novaLista = cartas.map((item) =>
-      item.id === id
-        ? {
-            ...item,
-            status: item.status === "ativo" ? "concluido" : "ativo",
-          }
-        : item
-    );
+  async function alternarStatus(carta: CartaFreteResponse) {
+    const proximoStatus =
+      carta.statusPagamento === "Pago" ? "Pendente" : "Pago";
 
-    setCartas(novaLista);
-    await AsyncStorage.setItem("cartas", JSON.stringify(novaLista));
+    setProcessandoUuid(carta.uuid);
+    try {
+      const atualizada = await atualizarCartaFrete(carta.uuid, {
+        numeroContrato: carta.numeroContrato,
+        nomeEmpresa: carta.nomeEmpresa,
+        produtoTransportado: carta.produtoTransportado,
+        pesoCarga: carta.pesoCarga,
+        valorFrete: carta.valorFrete,
+        dataEmissao: carta.dataEmissao,
+        statusPagamento: proximoStatus,
+      });
+
+      setCartas((atual) =>
+        atual.map((item) => (item.uuid === carta.uuid ? atualizada : item))
+      );
+    } catch (erro) {
+      exibirAlerta("Erro ao atualizar status", mensagemDeErro(erro));
+    } finally {
+      setProcessandoUuid(null);
+    }
   }
 
+  const termo = busca.toLowerCase();
   const filtradas = cartas.filter(
     (c) =>
-      (c.destino || "").toLowerCase().includes(busca.toLowerCase()) ||
-      (c.transportadora || "").toLowerCase().includes(busca.toLowerCase())
+      (c.nomeEmpresa || "").toLowerCase().includes(termo) ||
+      (c.numeroContrato || "").toLowerCase().includes(termo) ||
+      (c.produtoTransportado || "").toLowerCase().includes(termo)
   );
 
   return (
@@ -113,59 +167,80 @@ export default function ListaCartas() {
       <View style={styles.searchContainer}>
         <Text style={styles.icon}>🔍</Text>
         <TextInput
-          placeholder="Buscar por destino ou transportadora"
+          placeholder="Buscar por empresa, contrato ou produto"
           style={styles.input}
           value={busca}
           onChangeText={setBusca}
         />
       </View>
 
-      <FlatList
-        data={filtradas}
-        keyExtractor={(item) => item.id.toString()}
-        renderItem={({ item }) => (
-          <View
-            style={[
-              styles.card,
-              item.status === "concluido" && styles.concluido,
-            ]}
-          >
-            {item.imagem ? (
-              <TouchableOpacity onPress={() => setImagemAberta(item.imagem)}>
-                <Image source={{ uri: item.imagem }} style={styles.image} />
-              </TouchableOpacity>
-            ) : null}
+      {carregando ? (
+        <ActivityIndicator
+          size="large"
+          color="#2563eb"
+          style={{ marginTop: 30 }}
+        />
+      ) : (
+        <FlatList
+          data={filtradas}
+          keyExtractor={(item) => item.uuid}
+          renderItem={({ item }) => {
+            const imagemUri = item.urlArquivo || imagensLocais[item.uuid] || null;
+            const pago = item.statusPagamento === "Pago";
+            const ocupado = processandoUuid === item.uuid;
 
-            <Text style={styles.text}>Destino: {item.destino}</Text>
-            <Text style={styles.text}>Data: {item.data}</Text>
-            <Text style={styles.text}>Valor: {item.valor}</Text>
-            <Text style={styles.text}>
-              Transportadora: {item.transportadora}
-            </Text>
+            return (
+              <View style={[styles.card, pago && styles.concluido]}>
+                {imagemUri ? (
+                  <TouchableOpacity onPress={() => setImagemAberta(imagemUri)}>
+                    <Image source={{ uri: imagemUri }} style={styles.image} />
+                  </TouchableOpacity>
+                ) : null}
 
-            <Text style={styles.status}>
-              Status: {item.status === "ativo" ? "Ativo" : "Concluído"}
-            </Text>
+                <Text style={styles.text}>Contrato: {item.numeroContrato}</Text>
+                <Text style={styles.text}>Empresa: {item.nomeEmpresa}</Text>
+                <Text style={styles.text}>
+                  Produto: {item.produtoTransportado}
+                </Text>
+                <Text style={styles.text}>
+                  Peso: {formatarPeso(item.pesoCarga)}
+                </Text>
+                <Text style={styles.text}>
+                  Valor: {formatarMoeda(item.valorFrete)}
+                </Text>
+                <Text style={styles.text}>
+                  Data: {formatarDataBR(item.dataEmissao)}
+                </Text>
 
-            <TouchableOpacity
-              style={styles.statusBtn}
-              onPress={() => alternarStatus(item.id)}
-            >
-              <Text style={styles.btnText}>Trocar Status</Text>
-            </TouchableOpacity>
+                <Text style={styles.status}>
+                  Pagamento: {item.statusPagamento || "Pendente"}
+                </Text>
 
-            <TouchableOpacity
-              style={styles.delete}
-              onPress={() => confirmarExclusao(item.id)}
-            >
-              <Text style={styles.deleteText}>🗑️</Text>
-            </TouchableOpacity>
-          </View>
-        )}
-        ListEmptyComponent={
-          <Text style={styles.empty}>Nenhuma carta encontrada</Text>
-        }
-      />
+                <TouchableOpacity
+                  style={styles.statusBtn}
+                  onPress={() => alternarStatus(item)}
+                  disabled={ocupado}
+                >
+                  <Text style={styles.btnText}>
+                    {ocupado ? "Atualizando..." : "Trocar Status"}
+                  </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={styles.delete}
+                  onPress={() => confirmarExclusao(item.uuid)}
+                  disabled={ocupado}
+                >
+                  <Text style={styles.deleteText}>🗑️</Text>
+                </TouchableOpacity>
+              </View>
+            );
+          }}
+          ListEmptyComponent={
+            <Text style={styles.empty}>Nenhuma carta encontrada</Text>
+          }
+        />
+      )}
 
       <Modal visible={modalVisivel} transparent animationType="fade">
         <View style={styles.overlay}>

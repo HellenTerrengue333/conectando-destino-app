@@ -2,10 +2,22 @@ import { FontAwesome5, Ionicons, MaterialIcons } from "@expo/vector-icons";
 import { ResizeMode, Video } from "expo-av";
 import { Href, useRouter } from "expo-router";
 import { useEffect, useRef } from "react";
-import { Animated, Easing, Image, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import {
+  Alert,
+  Animated,
+  Easing,
+  Image,
+  Platform,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from "react-native";
+import { useAuth } from "../context/AuthContext";
 
 export default function Home() {
   const router = useRouter();
+  const { sair } = useAuth();
 
   const scale1 = useRef(new Animated.Value(1)).current;
   const scale2 = useRef(new Animated.Value(1)).current;
@@ -24,6 +36,20 @@ export default function Home() {
       })
     ).start();
   }, []);
+
+  const confirmarLogout = () => {
+    if (Platform.OS === "web") {
+      if (window.confirm("Deseja encerrar sua sessão?")) {
+        sair();
+      }
+      return;
+    }
+
+    Alert.alert("Sair", "Deseja encerrar sua sessão?", [
+      { text: "Cancelar", style: "cancel" },
+      { text: "Sair", style: "destructive", onPress: sair },
+    ]);
+  };
 
   const animate = (scale: Animated.Value, route?: Href) => {
     Animated.sequence([
@@ -124,6 +150,14 @@ export default function Home() {
               color="#fff"
             />
           </TouchableOpacity>
+
+          <TouchableOpacity onPress={confirmarLogout}>
+            <Ionicons
+              name="log-out-outline"
+              size={32}
+              color="#fff"
+            />
+          </TouchableOpacity>
         </View>
       </View>
 
@@ -175,7 +209,8 @@ const styles = StyleSheet.create({
 
   icons: {
     flexDirection: "row",
-    gap: 20,
+    alignItems: "center",
+    gap: 14,
   },
 
   container: {

@@ -1,24 +1,80 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import * as ImagePicker from "expo-image-picker";
+import { Stack, useRouter } from "expo-router";
 import React, { useState } from "react";
 import {
-  View,
+  Alert,
+  Image,
+  Platform,
+  ScrollView,
+  StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
-  StyleSheet,
-  Image,
+  View,
 } from "react-native";
-import * as ImagePicker from "expo-image-picker";
-import AsyncStorage from "@react-native-async-storage/async-storage";
-import { useRouter, Stack } from "expo-router";
+import { mensagemDeErro } from "../services/api";
+import { criarCartaFrete } from "../services/cartaFreteService";
+
+const STORAGE_IMAGENS_KEY = "cartas_imagens_locais";
+
+function converterDataParaISO(dataBR: string): string | null {
+  const partes = dataBR.split("/");
+  if (partes.length !== 3) return null;
+
+  const [diaStr, mesStr, anoStr] = partes;
+  if (diaStr.length !== 2 || mesStr.length !== 2 || anoStr.length !== 4) {
+    return null;
+  }
+
+  const dia = Number(diaStr);
+  const mes = Number(mesStr);
+  const ano = Number(anoStr);
+
+  if (!dia || !mes || !ano || mes < 1 || mes > 12 || dia < 1 || dia > 31) {
+    return null;
+  }
+
+  const teste = new Date(ano, mes - 1, dia);
+  if (
+    teste.getFullYear() !== ano ||
+    teste.getMonth() !== mes - 1 ||
+    teste.getDate() !== dia
+  ) {
+    return null;
+  }
+
+  return `${anoStr}-${mesStr}-${diaStr}`;
+}
+
+function parseNumeroDecimal(texto: string): number | null {
+  const limpo = texto.trim().replace(/\./g, "").replace(",", ".");
+  if (!limpo) return null;
+  const num = Number(limpo);
+  if (Number.isNaN(num) || num < 0) return null;
+  return Math.round(num * 100) / 100;
+}
 
 export default function CartasFrete() {
   const router = useRouter();
 
   const [imagem, setImagem] = useState<string | null>(null);
-  const [destino, setDestino] = useState("");
+  const [numeroContrato, setNumeroContrato] = useState("");
+  const [nomeEmpresa, setNomeEmpresa] = useState("");
+  const [produtoTransportado, setProdutoTransportado] = useState("");
+  const [pesoCarga, setPesoCarga] = useState("");
+  const [valorFormatado, setValorFormatado] = useState("");
+  const [valorNumerico, setValorNumerico] = useState<number | null>(null);
   const [data, setData] = useState("");
-  const [valor, setValor] = useState("");
-  const [transportadora, setTransportadora] = useState("");
+  const [salvando, setSalvando] = useState(false);
+
+  const exibirAlerta = (titulo: string, mensagem: string) => {
+    if (Platform.OS === "web") {
+      window.alert(`${titulo}\n\n${mensagem}`);
+      return;
+    }
+    Alert.alert(titulo, mensagem);
+  };
 
   async function selecionarImagem() {
     const result = await ImagePicker.launchImageLibraryAsync({
@@ -32,7 +88,7 @@ export default function CartasFrete() {
   }
 
   function formatarData(text: string) {
-    const cleaned = text.replace(/\D/g, "");
+    const cleaned = text.replace(/\D/g, "").slice(0, 8);
     let formatted = cleaned;
 
     if (cleaned.length > 2) {
@@ -52,42 +108,94 @@ export default function CartasFrete() {
 
   function formatarValor(text: string) {
     const cleaned = text.replace(/\D/g, "");
+    if (!cleaned) {
+      setValorFormatado("");
+      setValorNumerico(null);
+      return;
+    }
+
     const number = Number(cleaned) / 100;
+    setValorNumerico(number);
 
     const formatted = number.toLocaleString("pt-BR", {
       style: "currency",
       currency: "BRL",
     });
 
-    setValor(formatted);
+    setValorFormatado(formatted);
+  }
+
+  async function salvarImagemLocal(uuid: string, uri: string) {
+    try {
+      const atual = await AsyncStorage.getItem(STORAGE_IMAGENS_KEY);
+      const mapa = atual ? JSON.parse(atual) : {};
+      mapa[uuid] = uri;
+      await AsyncStorage.setItem(STORAGE_IMAGENS_KEY, JSON.stringify(mapa));
+    } catch {
+      // Falha ao salvar imagem local não bloqueia o cadastro na API
+    }
   }
 
   async function salvar() {
-    if (!destino || !data || !valor || !transportadora) return;
+    const contrato = numeroContrato.trim();
+    const empresa = nomeEmpresa.trim();
+    const produto = produtoTransportado.trim();
+    const peso = parseNumeroDecimal(pesoCarga);
+    const dataISO = converterDataParaISO(data);
 
-    const novaCarta = {
-      id: Date.now(),
-      imagem,
-      destino,
-      data,
-      valor,
-      transportadora,
-    };
+    if (!contrato || !empresa || !produto) {
+      exibirAlerta(
+        "Campos obrigatórios",
+        "Preencha número do contrato, transportadora/empresa e produto transportado."
+      );
+      return;
+    }
 
-    const dados = await AsyncStorage.getItem("cartas");
-    const cartas = dados ? JSON.parse(dados) : [];
+    if (peso === null) {
+      exibirAlerta("Peso inválido", "Informe um peso de carga válido (ex: 15000,50).");
+      return;
+    }
 
-    cartas.push(novaCarta);
+    if (valorNumerico === null) {
+      exibirAlerta("Valor inválido", "Informe o valor do frete.");
+      return;
+    }
 
-    await AsyncStorage.setItem("cartas", JSON.stringify(cartas));
+    if (!dataISO) {
+      exibirAlerta("Data inválida", "Informe uma data válida no formato DD/MM/AAAA.");
+      return;
+    }
 
-    setImagem(null);
-    setDestino("");
-    setData("");
-    setValor("");
-    setTransportadora("");
+    setSalvando(true);
+    try {
+      const criada = await criarCartaFrete({
+        numeroContrato: contrato,
+        nomeEmpresa: empresa,
+        produtoTransportado: produto,
+        pesoCarga: peso,
+        valorFrete: valorNumerico,
+        dataEmissao: dataISO,
+      });
 
-    router.push("/ListaCartas");
+      if (imagem && criada.uuid) {
+        await salvarImagemLocal(criada.uuid, imagem);
+      }
+
+      setImagem(null);
+      setNumeroContrato("");
+      setNomeEmpresa("");
+      setProdutoTransportado("");
+      setPesoCarga("");
+      setValorFormatado("");
+      setValorNumerico(null);
+      setData("");
+
+      router.push("/ListaCartas");
+    } catch (erro) {
+      exibirAlerta("Erro ao salvar", mensagemDeErro(erro));
+    } finally {
+      setSalvando(false);
+    }
   }
 
   return (
@@ -100,51 +208,86 @@ export default function CartasFrete() {
         }}
       />
 
-      <View style={styles.container}>
-        <Text style={styles.title}>Cadastro de Carta Frete</Text>
+      <View style={styles.wrapper}>
+        <ScrollView
+          contentContainerStyle={styles.container}
+          keyboardShouldPersistTaps="handled"
+        >
+          <Text style={styles.title}>Cadastro de Carta Frete</Text>
 
-        <TouchableOpacity style={styles.imageBox} onPress={selecionarImagem}>
-          {imagem ? (
-            <Image source={{ uri: imagem }} style={styles.image} />
-          ) : (
-            <Text style={styles.imageText}>Selecionar imagem</Text>
-          )}
-        </TouchableOpacity>
+          <TouchableOpacity style={styles.imageBox} onPress={selecionarImagem}>
+            {imagem ? (
+              <Image source={{ uri: imagem }} style={styles.image} />
+            ) : (
+              <Text style={styles.imageText}>Selecionar imagem</Text>
+            )}
+          </TouchableOpacity>
 
-        <TextInput
-          placeholder="Destino"
-          style={styles.input}
-          value={destino}
-          onChangeText={setDestino}
-        />
+          <TextInput
+            placeholder="Número do contrato"
+            style={styles.input}
+            value={numeroContrato}
+            onChangeText={setNumeroContrato}
+            maxLength={50}
+            editable={!salvando}
+          />
 
-        <TextInput
-          placeholder="Data (DD/MM/AAAA)"
-          style={styles.input}
-          value={data}
-          onChangeText={formatarData}
-          keyboardType="numeric"
-          maxLength={10}
-        />
+          <TextInput
+            placeholder="Transportadora / Empresa"
+            style={styles.input}
+            value={nomeEmpresa}
+            onChangeText={setNomeEmpresa}
+            maxLength={100}
+            editable={!salvando}
+          />
 
-        <TextInput
-          placeholder="Valor"
-          style={styles.input}
-          value={valor}
-          onChangeText={formatarValor}
-          keyboardType="numeric"
-        />
+          <TextInput
+            placeholder="Produto transportado"
+            style={styles.input}
+            value={produtoTransportado}
+            onChangeText={setProdutoTransportado}
+            maxLength={100}
+            editable={!salvando}
+          />
 
-        <TextInput
-          placeholder="Transportadora"
-          style={styles.input}
-          value={transportadora}
-          onChangeText={setTransportadora}
-        />
+          <TextInput
+            placeholder="Peso da carga (kg)"
+            style={styles.input}
+            value={pesoCarga}
+            onChangeText={setPesoCarga}
+            keyboardType="decimal-pad"
+            editable={!salvando}
+          />
 
-        <TouchableOpacity style={styles.button} onPress={salvar}>
-          <Text style={styles.buttonText}>Salvar</Text>
-        </TouchableOpacity>
+          <TextInput
+            placeholder="Valor do frete"
+            style={styles.input}
+            value={valorFormatado}
+            onChangeText={formatarValor}
+            keyboardType="numeric"
+            editable={!salvando}
+          />
+
+          <TextInput
+            placeholder="Data de emissão (DD/MM/AAAA)"
+            style={styles.input}
+            value={data}
+            onChangeText={formatarData}
+            keyboardType="numeric"
+            maxLength={10}
+            editable={!salvando}
+          />
+
+          <TouchableOpacity
+            style={styles.button}
+            onPress={salvar}
+            disabled={salvando}
+          >
+            <Text style={styles.buttonText}>
+              {salvando ? "Salvando..." : "Salvar"}
+            </Text>
+          </TouchableOpacity>
+        </ScrollView>
 
         <TouchableOpacity
           style={styles.listButton}
@@ -158,9 +301,13 @@ export default function CartasFrete() {
 }
 
 const styles = StyleSheet.create({
-  container: {
+  wrapper: {
     flex: 1,
+    backgroundColor: "#fff",
+  },
+  container: {
     padding: 20,
+    paddingBottom: 40,
     backgroundColor: "#fff",
   },
   title: {

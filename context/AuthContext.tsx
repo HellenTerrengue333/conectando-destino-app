@@ -52,7 +52,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const nova: Sessao = {
       token: data.token,
       uuid: data.uuid,
-      nome: data.nome,
+      nomeCompleto: data.nomeCompleto,
       perfilCompleto: data.perfilCompleto,
     };
     await salvarSessao(nova);

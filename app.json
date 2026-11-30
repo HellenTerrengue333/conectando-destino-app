@@ -19,7 +19,9 @@
       "softwareKeyboardLayoutMode": "resize",
       "permissions": [
         "RECORD_AUDIO",
-        "MODIFY_AUDIO_SETTINGS"
+        "MODIFY_AUDIO_SETTINGS",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.MODIFY_AUDIO_SETTINGS"
       ],
       "package": "com.hellenterrengue.conectandodestinoapp"
     },
@@ -44,7 +46,15 @@
       "expo-web-browser",
       "expo-font",
       "expo-audio",
-      "expo-secure-store"
+      "expo-secure-store",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "usesCleartextTraffic": true
+          }
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,
@@ -53,8 +63,9 @@
     "extra": {
       "router": {},
       "eas": {
-        "projectId": "d43978dc-49d7-4ce8-b10a-a18ff3ad9ec9"
+        "projectId": "513adbb2-e688-437b-a0fe-d0213179ab27"
       }
-    }
+    },
+    "owner": "ezersantoss-team"
   }
 }
