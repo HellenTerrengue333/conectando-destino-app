@@ -1,38 +1,42 @@
-# Welcome to your Expo app 👋
+🚧 Em desenvolvimento
+# Conectando Destinos     
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+Aplicativo mobile desenvolvido para conectar motoristas autônomos a estabelecimentos, facilitando o transporte de cargas e a busca por oportunidades de frete.
 
-## Get started
+## Tecnologias Utilizadas
 
-1. Install dependencies
+1. Frontend
+  ```
+   React Native
+   Expo
+   TypeScript
+   Expo Router
+  ```
+2. Backend
+  ```
+   Java 21
+   Spring Boot 4
+   Spring Security
+   JWT
+   Google OAuth
+  ```
+3. Banco de Dados
+  ```
+   MySQL
+   Railway Cloud
+  ```
 
-   ```bash
-   npm install
+## Como começar?
+
+Executando o Frontend:
+
    ```
-
-2. Start the app
-
-   ```bash
+   npm install
    npx expo start
    ```
 
-In the output, you'll find options to open the app in a
+Executando o Backend:
 
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
-
-```bash
-npm run reset-project
-```
-
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
-
-
+   ```
+   ./mvnw spring-boot:run
+   ```
