@@ -1,3 +1,4 @@
+
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as ImagePicker from "expo-image-picker";
 import { useEffect, useState } from "react";
@@ -65,15 +66,33 @@ export default function Perfil() {
   }, [sessao?.nomeCompleto]);
 
   const pickImage = async () => {
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Images,
-      quality: 1,
-      allowsEditing: true,
-    });
+    try {
+      const permissao =
+        await ImagePicker.requestMediaLibraryPermissionsAsync();
 
-    if (!result.canceled) {
-      const uri = result.assets[0].uri;
-      setTempImage(uri);
+      if (!permissao.granted) {
+        exibirAlerta(
+          "Permissão necessária",
+          "É necessário permitir o acesso à galeria para selecionar uma foto de perfil."
+        );
+        return;
+      }
+
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ["images"],
+        quality: 1,
+        allowsEditing: true,
+      });
+
+      if (!result.canceled) {
+        const uri = result.assets[0].uri;
+        setTempImage(uri);
+      }
+    } catch (erro) {
+      exibirAlerta(
+        "Erro",
+        "Não foi possível acessar a galeria de imagens."
+      );
     }
   };
 

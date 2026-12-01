@@ -1,3 +1,8 @@
+import { Ionicons } from "@expo/vector-icons";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import * as ImagePicker from "expo-image-picker";
+import { Stack } from "expo-router";
+import { useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -11,11 +16,6 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import * as ImagePicker from "expo-image-picker";
-import { useEffect, useState } from "react";
-import AsyncStorage from "@react-native-async-storage/async-storage";
-import { Ionicons } from "@expo/vector-icons";
-import { Stack } from "expo-router";
 import {
   AnttResponse,
   atualizarAntt,
@@ -31,13 +31,6 @@ import {
   listarCnhs,
 } from "../services/cnhService";
 import {
-  VeiculoResponse,
-  atualizarVeiculo,
-  criarVeiculo,
-  deletarVeiculo,
-  listarVeiculos,
-} from "../services/veiculoService";
-import {
   DocumentoVeiculoResponse,
   atualizarDocumentoVeiculo,
   criarDocumentoVeiculo,
@@ -51,6 +44,13 @@ import {
   deletarSeguroVeiculo,
   listarSegurosVeiculo,
 } from "../services/seguroVeiculoService";
+import {
+  VeiculoResponse,
+  atualizarVeiculo,
+  criarVeiculo,
+  deletarVeiculo,
+  listarVeiculos,
+} from "../services/veiculoService";
 
 const { width } = Dimensions.get("window");
 
@@ -94,6 +94,7 @@ function converterDataParaISO(dataBR: string): string | null {
   }
 
   const data = new Date(ano, mes - 1, dia);
+
   if (
     data.getFullYear() !== ano ||
     data.getMonth() !== mes - 1 ||
@@ -102,10 +103,13 @@ function converterDataParaISO(dataBR: string): string | null {
     return null;
   }
 
-  return `${ano}-${String(mes).padStart(2, "0")}-${String(dia).padStart(
-    2,
-    "0"
-  )}`;
+  const dataISO = `${ano}-${String(mes).padStart(2, "0")}-${String(dia).padStart(2, "0")}`;
+
+  if (dataISO.length === 10) {
+    return dataISO;
+  }
+
+  return null;
 }
 
 function extrairMensagemErro(error: any, fallback: string): string {

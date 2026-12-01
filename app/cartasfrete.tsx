@@ -1,3 +1,4 @@
+
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as ImagePicker from "expo-image-picker";
 import { Stack, useRouter } from "expo-router";
@@ -77,13 +78,36 @@ export default function CartasFrete() {
   };
 
   async function selecionarImagem() {
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Images,
-      quality: 1,
-    });
+    try {
+      const permissao =
+        await ImagePicker.requestMediaLibraryPermissionsAsync();
 
-    if (!result.canceled) {
-      setImagem(result.assets[0].uri);
+      if (
+        !permissao.granted &&
+        permissao.accessPrivileges !== "limited"
+      ) {
+        Alert.alert(
+          "Permissão necessária",
+          "Permita o acesso às fotos para selecionar uma imagem."
+        );
+        return;
+      }
+
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ["images"],
+        allowsEditing: false,
+        quality: 1,
+        selectionLimit: 1,
+      });
+
+      if (!result.canceled && result.assets.length > 0) {
+        setImagem(result.assets[0].uri);
+      }
+    } catch {
+      exibirAlerta(
+        "Erro",
+        "Não foi possível abrir a galeria de imagens."
+      );
     }
   }
 
