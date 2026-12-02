@@ -102,9 +102,13 @@ const IMAGENS_LOCAIS: Record<string, ImageSourcePropType> = {
   "hospital cassems": require("../assets/images/hospitalCassems.png"),
   "hospital cassems navirai": require("../assets/images/hospitalCassems.png"),
 
-  "policia rodoviaria federal": require("../assets/images/rodoviariaFederal.png"),
   "policia federal": require("../assets/images/federal.png"),
   "delegacia da policia federal": require("../assets/images/federal.png"),
+  "delegacia federal": require("../assets/images/federal.png"),
+
+  "policia rodoviaria federal": require("../assets/images/rodoviariaFederal.png"),
+  "policia rodoviaria federal prf": require("../assets/images/rodoviariaFederal.png"),
+  "prf": require("../assets/images/rodoviariaFederal.png"),
 
   "12 batalhao de policia militar de navirai - ms": require("../assets/images/poliMilitar.png"),
   "12 batalhao de policia militar de navirai ms": require("../assets/images/poliMilitar.png"),
@@ -287,7 +291,7 @@ export function obterImagemEstabelecimento(
   }
 
   if (nome.includes("ultra popular")) {
-    if (nome.includes("amelia") || nome.includes("amélia")) {
+    if (nome.includes("amelia")) {
       return require("../assets/images/ultraPopularAmeliaFukuda.png");
     }
 
@@ -314,7 +318,17 @@ export function obterImagemEstabelecimento(
     return require("../assets/images/Samu.png");
   }
 
-  if (nome.includes("policia federal")) {
+  if (
+    nome.includes("policia rodoviaria federal") ||
+    nome === "prf"
+  ) {
+    return require("../assets/images/rodoviariaFederal.png");
+  }
+
+  if (
+    nome.includes("policia federal") ||
+    nome.includes("delegacia federal")
+  ) {
     return require("../assets/images/federal.png");
   }
 
