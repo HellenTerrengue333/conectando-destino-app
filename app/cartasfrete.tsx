@@ -156,7 +156,6 @@ export default function CartasFrete() {
       mapa[uuid] = uri;
       await AsyncStorage.setItem(STORAGE_IMAGENS_KEY, JSON.stringify(mapa));
     } catch {
-      // Falha ao salvar imagem local não bloqueia o cadastro na API
     }
   }
 
@@ -249,6 +248,7 @@ export default function CartasFrete() {
 
           <TextInput
             placeholder="Número do contrato"
+            placeholderTextColor="#808080"
             style={styles.input}
             value={numeroContrato}
             onChangeText={setNumeroContrato}
@@ -258,6 +258,7 @@ export default function CartasFrete() {
 
           <TextInput
             placeholder="Transportadora / Empresa"
+            placeholderTextColor="#808080"
             style={styles.input}
             value={nomeEmpresa}
             onChangeText={setNomeEmpresa}
@@ -267,6 +268,7 @@ export default function CartasFrete() {
 
           <TextInput
             placeholder="Produto transportado"
+            placeholderTextColor="#808080"
             style={styles.input}
             value={produtoTransportado}
             onChangeText={setProdutoTransportado}
@@ -276,6 +278,7 @@ export default function CartasFrete() {
 
           <TextInput
             placeholder="Peso da carga (kg)"
+            placeholderTextColor="#808080"
             style={styles.input}
             value={pesoCarga}
             onChangeText={setPesoCarga}
@@ -285,6 +288,7 @@ export default function CartasFrete() {
 
           <TextInput
             placeholder="Valor do frete"
+            placeholderTextColor="#808080"
             style={styles.input}
             value={valorFormatado}
             onChangeText={formatarValor}
@@ -294,6 +298,7 @@ export default function CartasFrete() {
 
           <TextInput
             placeholder="Data de emissão (DD/MM/AAAA)"
+            placeholderTextColor="#808080"
             style={styles.input}
             value={data}
             onChangeText={formatarData}
