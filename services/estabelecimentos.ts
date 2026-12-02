@@ -51,28 +51,90 @@ const IMAGENS_LOCAIS: Record<string, ImageSourcePropType> = {
   "posto morumbi": require("../assets/images/morumbi.png"),
   "posto de molas e escapamentos comboio": require("../assets/images/comboio.png"),
   "posto de molas navirai": require("../assets/images/molasNavirai.png"),
+  "posto ipiranga": require("../assets/images/portalPosto.png"),
+  "auto posto ipiranga": require("../assets/images/portalPosto.png"),
+
   "supermercado c.vale": require("../assets/images/cvale.png"),
   "amigao supermercados": require("../assets/images/amigao.png"),
   "supermercado amigao": require("../assets/images/amigao.png"),
+
   "auto eletrica pesadao acessorios": require("../assets/images/pesadao.png"),
   "mercediesel oficina mecanica md": require("../assets/images/mercediesel.png"),
+
+  "auto mecanica pesados - auto socorro 24h": require("../assets/images/autoMecanicaPesados.png"),
+  "auto mecanica pesados": require("../assets/images/autoMecanicaPesados.png"),
+  "mecanica pesados": require("../assets/images/autoMecanicaPesados.png"),
+
+  "prado diesel": require("../assets/images/pradoDiesel.png"),
+
   "borracharia froteira 24h": require("../assets/images/Bfronteira.png"),
   "borracharia 24h fronteira": require("../assets/images/Bfronteira.png"),
+  "gvt pneus - navicap": require("../assets/images/gvtPneus.png"),
+  "gvt pneus": require("../assets/images/gvtPneus.png"),
+  "tf transportes e borracharia": require("../assets/images/tfBorracharia.png"),
+  "tf transportes": require("../assets/images/tfBorracharia.png"),
+
   "farmacia farma 1000": require("../assets/images/farma1000.png"),
   "farmacia preco popular": require("../assets/images/farmapp.png"),
   "drogaria fuzafarma": require("../assets/images/fuzaFarma.png"),
+  "fuza farma": require("../assets/images/fuzaFarma.png"),
+
+  "drogarias ultra popular weimar": require("../assets/images/ultraPopularWeimar.png"),
+  "drogarias ultra popular - weimar": require("../assets/images/ultraPopularWeimar.png"),
+  "ultra popular weimar": require("../assets/images/ultraPopularWeimar.png"),
+
+  "drogarias ultra popular campo grande": require("../assets/images/ultraPopularCampoGrande.png"),
+  "drogarias ultra popular - campo grande": require("../assets/images/ultraPopularCampoGrande.png"),
+  "ultra popular campo grande": require("../assets/images/ultraPopularCampoGrande.png"),
+
+  "drogarias ultra popular amelia fukuda": require("../assets/images/ultraPopularAmeliaFukuda.png"),
+  "drogarias ultra popular - amelia fukuda": require("../assets/images/ultraPopularAmeliaFukuda.png"),
+  "ultra popular amelia fukuda": require("../assets/images/ultraPopularAmeliaFukuda.png"),
+
+  "drogarias ultra popular": require("../assets/images/ultraPopularWeimar.png"),
+  "drogarias ultra popular disk entrega": require("../assets/images/ultraPopularWeimar.png"),
+  "drogarias ultra popular - disk entrega": require("../assets/images/ultraPopularWeimar.png"),
+
+  "farmacia hiper popular": require("../assets/images/hiperPopular.png"),
+  "hiper popular": require("../assets/images/hiperPopular.png"),
+
   "hospital municipal de navirai": require("../assets/images/santaCasa.png"),
   "hospital cassems": require("../assets/images/hospitalCassems.png"),
   "hospital cassems navirai": require("../assets/images/hospitalCassems.png"),
+
   "policia rodoviaria federal": require("../assets/images/rodoviariaFederal.png"),
   "policia federal": require("../assets/images/federal.png"),
-  "ccr navirai": require("../assets/images/CCR.png"),
+  "delegacia da policia federal": require("../assets/images/federal.png"),
+
   "12 batalhao de policia militar de navirai - ms": require("../assets/images/poliMilitar.png"),
+  "12 batalhao de policia militar de navirai ms": require("../assets/images/poliMilitar.png"),
+  "policia militar": require("../assets/images/poliMilitar.png"),
+
   "policia civil-1 distrito policial de navirai": require("../assets/images/poliCivil.png"),
+  "policia civil 1 distrito policial de navirai": require("../assets/images/poliCivil.png"),
+  "policia civil": require("../assets/images/poliCivil.png"),
+
   "policia civil-delegacia regional": require("../assets/images/regionalCivil.png"),
+  "policia civil delegacia regional": require("../assets/images/regionalCivil.png"),
+  "delegacia regional de policia": require("../assets/images/regionalCivil.png"),
+  "delegacia regional": require("../assets/images/regionalCivil.png"),
+
   "policia civil-ms dam": require("../assets/images/DAM.png"),
+  "policia civil ms dam": require("../assets/images/DAM.png"),
+  "delegacia de atendimento a mulher": require("../assets/images/DAM.png"),
+  "delegacia da mulher": require("../assets/images/DAM.png"),
+
   "corpo de bombeiro": require("../assets/images/bombeiro.png"),
+  "corpo de bombeiros": require("../assets/images/bombeiro.png"),
+  "corpo de bombeiros militar": require("../assets/images/bombeiro.png"),
+  "corpo de bombeiros militar de navirai": require("../assets/images/bombeiro.png"),
+  "corpo de bombeiros de navirai": require("../assets/images/bombeiro.png"),
+  "bombeiros": require("../assets/images/bombeiro.png"),
+  "bombeiro": require("../assets/images/bombeiro.png"),
+
   "samu": require("../assets/images/Samu.png"),
+
+  "ccr navirai": require("../assets/images/CCR.png"),
   "lava-jato md": require("../assets/images/lavajatoMD.png"),
   "churrascaria gaucha navirai": require("../assets/images/churrascariaGaucha.png"),
   "hotel 2 gauchos": require("../assets/images/hotel2Gauchos.png"),
@@ -124,16 +186,14 @@ const IMAGENS_LOCAIS: Record<string, ImageSourcePropType> = {
 
   "celso lavador": require("../assets/images/celsoLavador.png"),
 
-  "padaria serve lar": require("../assets/images/serveLar.png"),
   "serve lar": require("../assets/images/serveLar.png"),
+  "panificadora serve lar": require("../assets/images/serveLar.png"),
   "oficina do pao": require("../assets/images/oficinaDoPao.png"),
-  "bom gosto": require("../assets/images/bomGosto.png"),
   "doce e pao": require("../assets/images/doceEPao.png"),
   "estacao do pao": require("../assets/images/estacaoDoPao.png"),
   "pao de ouro": require("../assets/images/paoDeOuro.png"),
   "panificadora amambai": require("../assets/images/panificadoraAmambai.png"),
   "casa do pao": require("../assets/images/casaDoPao.png"),
-  "agua na boca": require("../assets/images/aguaNaBoca.png"),
 
   "italia cremolatte": require("../assets/images/italiaCremolatte.png"),
   "the best acai": require("../assets/images/theBest.png"),
@@ -144,18 +204,134 @@ const IMAGENS_LOCAIS: Record<string, ImageSourcePropType> = {
   "base de atendimento motiva pantanal": require("../assets/images/motivaPantanal.png"),
 };
 
+const ESTABELECIMENTOS_OCULTOS = [
+  "bem bom supermercado",
+  "supermercado makino",
+  "mercado pezao",
+  "mercado tupi",
+  "mercado lavirai",
+  "supermercado santo antonio",
+  "supermercado big lar",
+  "baratao supermercado",
+  "panificadora bom gosto",
+  "bom gosto",
+  "padaria avenida",
+  "agua na boca",
+  "ki pao",
+  "pague menos",
+  "restaurante do caminhoneiro",
+  "restaurante caminhoneiro",
+];
+
 function normalizar(texto: string) {
   return texto
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .replace(/º/g, "")
     .toLowerCase()
-    .trim();
+    .trim()
+    .replace(/\s+/g, " ");
+}
+
+function estabelecimentoOculto(nome: string) {
+  const nomeNormalizado = normalizar(nome);
+
+  return ESTABELECIMENTOS_OCULTOS.some((oculto) =>
+    nomeNormalizado.includes(normalizar(oculto))
+  );
 }
 
 export function obterImagemEstabelecimento(
   est: Pick<Estabelecimento, "nomeEstabelecimento" | "fotos">
 ): ImageSourcePropType {
+  const nome = normalizar(est.nomeEstabelecimento);
+
+  if (
+    nome.includes("corpo de bombeiro") ||
+    nome.includes("bombeiros") ||
+    nome === "bombeiro"
+  ) {
+    return require("../assets/images/bombeiro.png");
+  }
+
+  if (nome.includes("delegacia da mulher") || nome.includes("atendimento a mulher")) {
+    return require("../assets/images/DAM.png");
+  }
+
+  if (nome.includes("delegacia regional")) {
+    return require("../assets/images/regionalCivil.png");
+  }
+
+  if (nome.includes("mecanica pesados") || nome.includes("auto mecanica pesados")) {
+    return require("../assets/images/autoMecanicaPesados.png");
+  }
+
+  if (nome.includes("prado diesel")) {
+    return require("../assets/images/pradoDiesel.png");
+  }
+
+  if (nome.includes("gvt pneus")) {
+    return require("../assets/images/gvtPneus.png");
+  }
+
+  if (nome.includes("tf transportes")) {
+    return require("../assets/images/tfBorracharia.png");
+  }
+
+  if (nome.includes("serve lar")) {
+    return require("../assets/images/serveLar.png");
+  }
+
+  if (nome.includes("fuza farma") || nome.includes("fuzafarma")) {
+    return require("../assets/images/fuzaFarma.png");
+  }
+
+  if (nome.includes("ultra popular")) {
+    if (nome.includes("amelia") || nome.includes("amélia")) {
+      return require("../assets/images/ultraPopularAmeliaFukuda.png");
+    }
+
+    if (nome.includes("campo grande")) {
+      return require("../assets/images/ultraPopularCampoGrande.png");
+    }
+
+    if (nome.includes("weimar")) {
+      return require("../assets/images/ultraPopularWeimar.png");
+    }
+
+    return require("../assets/images/ultraPopularWeimar.png");
+  }
+
+  if (nome.includes("hiper popular")) {
+    return require("../assets/images/hiperPopular.png");
+  }
+
+  if (nome.includes("posto ipiranga")) {
+    return require("../assets/images/portalPosto.png");
+  }
+
+  if (nome.includes("samu")) {
+    return require("../assets/images/Samu.png");
+  }
+
+  if (nome.includes("policia federal")) {
+    return require("../assets/images/federal.png");
+  }
+
+  if (nome.includes("policia militar")) {
+    return require("../assets/images/poliMilitar.png");
+  }
+
+  if (nome.includes("policia civil")) {
+    return require("../assets/images/poliCivil.png");
+  }
+
+  const imagemLocal = IMAGENS_LOCAIS[nome];
+
+  if (imagemLocal) {
+    return imagemLocal;
+  }
+
   const fotoPrincipal = [...(est.fotos ?? [])]
     .sort((a, b) => a.ordem - b.ordem)
     .find((f) => f.url && f.url.startsWith("http"));
@@ -164,14 +340,15 @@ export function obterImagemEstabelecimento(
     return { uri: fotoPrincipal.url };
   }
 
-  return (
-    IMAGENS_LOCAIS[normalizar(est.nomeEstabelecimento)] ??
-    require("../assets/images/pororoca.png")
-  );
+  return require("../assets/images/pororoca.png");
 }
 
-export function formatarHorarios(horarios?: HorarioEstabelecimento[]): string {
-  if (!horarios || horarios.length === 0) return "Horário não informado";
+export function formatarHorarios(
+  horarios?: HorarioEstabelecimento[]
+): string {
+  if (!horarios || horarios.length === 0) {
+    return "Horário não informado";
+  }
 
   return horarios
     .map((h) => {
@@ -187,6 +364,7 @@ export async function listarEstabelecimentos(
   filtros?: FiltrosEstabelecimento
 ): Promise<Estabelecimento[]> {
   const params: Record<string, string> = {};
+
   if (filtros?.categoria) params.categoria = filtros.categoria;
   if (filtros?.busca) params.busca = filtros.busca;
 
@@ -194,12 +372,26 @@ export async function listarEstabelecimentos(
     Estabelecimento[] | { content: Estabelecimento[] }
   >("/estabelecimentos", { params });
 
-  return Array.isArray(data) ? data : data.content ?? [];
+  const estabelecimentos = Array.isArray(data)
+    ? data
+    : data.content ?? [];
+
+  return estabelecimentos.filter(
+    (estabelecimento) =>
+      !estabelecimentoOculto(estabelecimento.nomeEstabelecimento)
+  );
 }
 
 export async function buscarEstabelecimento(
   uuid: string
 ): Promise<Estabelecimento> {
-  const { data } = await api.get<Estabelecimento>(`/estabelecimentos/${uuid}`);
+  const { data } = await api.get<Estabelecimento>(
+    `/estabelecimentos/${uuid}`
+  );
+
+  if (estabelecimentoOculto(data.nomeEstabelecimento)) {
+    throw new Error("Estabelecimento não encontrado.");
+  }
+
   return data;
 }
