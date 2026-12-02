@@ -1,3 +1,4 @@
+
 {
   "cli": {
     "version": ">= 27.11.0",
@@ -16,7 +17,8 @@
       "env": {
         "EXPO_PUBLIC_API_URL": "https://conectando-destinos-production.up.railway.app/api/v1",
         "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "156640572883-l2g0pihf6efulk8qk862k8tdl22sobp3.apps.googleusercontent.com",
-        "EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID": "156640572883-777de44e0p63jn7ijb89j3af6cvhrbuq.apps.googleusercontent.com"
+        "EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID": "156640572883-777de44e0p63jn7ijb89j3af6cvhrbuq.apps.googleusercontent.com",
+        "EXPO_PUBLIC_ORS_API_KEY": "eyJvcmciOiI1YjNjZTM1OTc4NTExMTAwMDFjZjYyNDgiLCJpZCI6IjkzODNlZTdmMjkzYWNiNDcyZmZmMjA5YTYwNjE0MzQzMGQyN2FhNGMyZDA0YjY4Nzk3NDFkZjQ5IiwiaCI6Im11cm11cjY0In0="
       }
     },
     "production": {

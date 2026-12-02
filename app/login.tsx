@@ -1,9 +1,10 @@
+
 import { AntDesign } from "@expo/vector-icons";
 import { useAudioPlayer, useAudioPlayerStatus } from "expo-audio";
 import * as Google from "expo-auth-session/providers/google";
 import { useRouter } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -49,6 +50,8 @@ export default function Login() {
   const [enviando, setEnviando] = useState(false);
   const [tocandoBuzina, setTocandoBuzina] = useState(false);
   const [autenticandoGoogle, setAutenticandoGoogle] = useState(false);
+  const [bipesTocados, setBipesTocados] = useState(0);
+  const processandoFimRef = useRef(false);
   const [proximaRota, setProximaRota] = useState<"/home" | "/completar-perfil">(
     "/home"
   );
@@ -120,11 +123,31 @@ export default function Login() {
   useEffect(() => {
     if (!tocandoBuzina) return;
 
-    if (audioStatus.didJustFinish) {
+    if (!audioStatus.didJustFinish) {
+      processandoFimRef.current = false;
+      return;
+    }
+
+    if (processandoFimRef.current) return;
+
+    processandoFimRef.current = true;
+
+    if (bipesTocados === 0) {
+      setBipesTocados(1);
+      buzina.seekTo(0);
+      buzina.play();
+    } else {
       setTocandoBuzina(false);
       router.replace(proximaRota);
     }
-  }, [audioStatus.didJustFinish, tocandoBuzina, proximaRota, router]);
+  }, [
+    audioStatus.didJustFinish,
+    tocandoBuzina,
+    bipesTocados,
+    proximaRota,
+    router,
+    buzina,
+  ]);
 
   async function handleEntrar() {
     if (enviando || tocandoBuzina || autenticandoGoogle) return;
@@ -143,6 +166,8 @@ export default function Login() {
       setProximaRota(destino);
 
       try {
+        setBipesTocados(0);
+        processandoFimRef.current = false;
         setTocandoBuzina(true);
         buzina.seekTo(0);
         buzina.play();
