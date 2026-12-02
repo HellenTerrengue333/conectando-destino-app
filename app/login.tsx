@@ -289,31 +289,12 @@ export default function Login() {
               )}
             </TouchableOpacity>
 
-            <View style={styles.separator}>
-              <View style={styles.line} />
-              <Text style={styles.sepText}>Ou continue com</Text>
-              <View style={styles.line} />
-            </View>
-
-            <TouchableOpacity
-              style={[
-                styles.google,
-                autenticandoGoogle && styles.buttonDisabled,
-              ]}
-              onPress={handleEntrarComGoogle}
-              disabled={!request || bloqueado}
-              activeOpacity={0.8}
-            >
-              {autenticandoGoogle ? (
-                <ActivityIndicator color="#DB4437" />
-              ) : (
-                <AntDesign name="google" size={20} color="#DB4437" />
-              )}
-
-              <Text style={styles.googleText}>
-                {autenticandoGoogle ? "Autenticando..." : "Entrar com Google"}
-              </Text>
-            </TouchableOpacity>
+            {/*
+              FUTURA ATUALIZAÇÃO:
+              Disponibilizar o login com Google nas telas de login e cadastro.
+              O recurso está temporariamente oculto.
+              A configuração e a funcionalidade de autenticação foram mantidas.
+            */}
 
             <TouchableOpacity
               onPress={() => router.push("/")}

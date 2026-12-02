@@ -1,3 +1,4 @@
+
 import { ImageSourcePropType } from "react-native";
 import { api } from "./api";
 
@@ -46,20 +47,22 @@ const DIAS_SEMANA: Record<number, string> = {
 
 const IMAGENS_LOCAIS: Record<string, ImageSourcePropType> = {
   "auto posto pororoca xix": require("../assets/images/pororoca.png"),
-  "farmacia farma 1000": require("../assets/images/farma1000.png"),
-  "farmacia preco popular": require("../assets/images/farmapp.png"),
-  "mercediesel oficina mecanica md": require("../assets/images/mercediesel.png"),
+  "auto posto morumbi": require("../assets/images/morumbi.png"),
   "posto morumbi": require("../assets/images/morumbi.png"),
   "posto de molas e escapamentos comboio": require("../assets/images/comboio.png"),
+  "posto de molas navirai": require("../assets/images/molasNavirai.png"),
   "supermercado c.vale": require("../assets/images/cvale.png"),
+  "amigao supermercados": require("../assets/images/amigao.png"),
   "supermercado amigao": require("../assets/images/amigao.png"),
   "auto eletrica pesadao acessorios": require("../assets/images/pesadao.png"),
+  "mercediesel oficina mecanica md": require("../assets/images/mercediesel.png"),
   "borracharia froteira 24h": require("../assets/images/Bfronteira.png"),
   "borracharia 24h fronteira": require("../assets/images/Bfronteira.png"),
-  "guri sorvetes": require("../assets/images/guriSorvete.png"),
-  "the best acai": require("../assets/images/theBest.png"),
-  "posto de molas navirai": require("../assets/images/molasNavirai.png"),
+  "farmacia farma 1000": require("../assets/images/farma1000.png"),
+  "farmacia preco popular": require("../assets/images/farmapp.png"),
+  "drogaria fuzafarma": require("../assets/images/fuzaFarma.png"),
   "hospital municipal de navirai": require("../assets/images/santaCasa.png"),
+  "hospital cassems": require("../assets/images/hospitalCassems.png"),
   "hospital cassems navirai": require("../assets/images/hospitalCassems.png"),
   "policia rodoviaria federal": require("../assets/images/rodoviariaFederal.png"),
   "policia federal": require("../assets/images/federal.png"),
@@ -68,13 +71,77 @@ const IMAGENS_LOCAIS: Record<string, ImageSourcePropType> = {
   "policia civil-1 distrito policial de navirai": require("../assets/images/poliCivil.png"),
   "policia civil-delegacia regional": require("../assets/images/regionalCivil.png"),
   "policia civil-ms dam": require("../assets/images/DAM.png"),
-  "drogaria fuzafarma": require("../assets/images/fuzaFarma.png"),
   "corpo de bombeiro": require("../assets/images/bombeiro.png"),
   "samu": require("../assets/images/Samu.png"),
   "lava-jato md": require("../assets/images/lavajatoMD.png"),
   "churrascaria gaucha navirai": require("../assets/images/churrascariaGaucha.png"),
   "hotel 2 gauchos": require("../assets/images/hotel2Gauchos.png"),
   "padaria brunella": require("../assets/images/Brunella.png"),
+
+  "pizzaria filadelfia": require("../assets/images/pizzariaFiladelfia.png"),
+  "point pizzaria": require("../assets/images/pointPizzaria.png"),
+  "master pizza delivery": require("../assets/images/masterPizza.png"),
+  "pizzaria segredo da massa": require("../assets/images/segredoDaMassa.png"),
+  "dia de pizza navirai": require("../assets/images/diaDePizza.png"),
+  "nikos pizzaria e chopperia": require("../assets/images/nikosPizzaria.png"),
+  "dorella pizzaria": require("../assets/images/dorellaPizzaria.png"),
+  "araken choperia e pizzaria": require("../assets/images/arakenPizzaria.png"),
+  "red steak burger e grill": require("../assets/images/redSteak.png"),
+  "topo burger": require("../assets/images/topoBurger.png"),
+  "juninho lanches": require("../assets/images/juninhoLanches.png"),
+  "nando lanches": require("../assets/images/nandoLanches.png"),
+  "piui lanches": require("../assets/images/piuiLanches.png"),
+  "duu dog": require("../assets/images/duuDog.png"),
+  "dog burger e cafe": require("../assets/images/dogBurger.png"),
+  "xavier delivery": require("../assets/images/xavierDelivery.png"),
+  "sushi da sonia": require("../assets/images/sushiDaSonia.png"),
+  "zenki sushi - sushi in kasa": require("../assets/images/zenkiSushi.png"),
+  "casarao oriental": require("../assets/images/casaraoOriental.png"),
+  "tempero divino marmitaria": require("../assets/images/temperoDivino.png"),
+  "bom prato restaurante e marmitaria": require("../assets/images/bomPrato.png"),
+  "marmitaria da su": require("../assets/images/marmitariaDaSu.png"),
+  "so gas lanches e marmitaria": require("../assets/images/soGas.png"),
+  "fogao a lenha": require("../assets/images/fogaoALenha.png"),
+  "restaurante aguia dourada": require("../assets/images/aguiaDourada.png"),
+  "encontro dos amigos": require("../assets/images/encontroDosAmigos.png"),
+  "sete sabores": require("../assets/images/seteSabores.png"),
+  "sushi e delivery carioca san": require("../assets/images/cariocaSan.png"),
+  "ki sabor delivery pizza cone": require("../assets/images/kiSabor.png"),
+  "insanus burger": require("../assets/images/insanusBurger.png"),
+  "navi lanchonete": require("../assets/images/naviLanchonete.png"),
+
+  "auto posto antonini": require("../assets/images/postoAntonini.png"),
+  "auto posto antonini ii": require("../assets/images/postoAntoniniII.png"),
+  "auto posto navijato - mano": require("../assets/images/postoNaviJato.png"),
+  "auto posto senna - mano": require("../assets/images/postoSenna.png"),
+  "auto posto stefanello jr.": require("../assets/images/postoStefanello.png"),
+  "portal auto posto": require("../assets/images/portalPosto.png"),
+  "posto avenida": require("../assets/images/postoAvenida.png"),
+
+  "atacado navirai": require("../assets/images/atacadoNavirai.png"),
+  "mercado e acougue lola": require("../assets/images/mercadoLola.png"),
+  "supermercados chama": require("../assets/images/supermercadoChama.png"),
+
+  "celso lavador": require("../assets/images/celsoLavador.png"),
+
+  "padaria serve lar": require("../assets/images/serveLar.png"),
+  "serve lar": require("../assets/images/serveLar.png"),
+  "oficina do pao": require("../assets/images/oficinaDoPao.png"),
+  "bom gosto": require("../assets/images/bomGosto.png"),
+  "doce e pao": require("../assets/images/doceEPao.png"),
+  "estacao do pao": require("../assets/images/estacaoDoPao.png"),
+  "pao de ouro": require("../assets/images/paoDeOuro.png"),
+  "panificadora amambai": require("../assets/images/panificadoraAmambai.png"),
+  "casa do pao": require("../assets/images/casaDoPao.png"),
+  "agua na boca": require("../assets/images/aguaNaBoca.png"),
+
+  "italia cremolatte": require("../assets/images/italiaCremolatte.png"),
+  "the best acai": require("../assets/images/theBest.png"),
+  "acai do gurizinho": require("../assets/images/acaiDoGurizinho.png"),
+  "di matteo acai": require("../assets/images/diMatteoAcai.png"),
+  "eskimo navirai": require("../assets/images/eskimo.png"),
+
+  "base de atendimento motiva pantanal": require("../assets/images/motivaPantanal.png"),
 };
 
 function normalizar(texto: string) {
@@ -123,10 +190,9 @@ export async function listarEstabelecimentos(
   if (filtros?.categoria) params.categoria = filtros.categoria;
   if (filtros?.busca) params.busca = filtros.busca;
 
-  const { data } = await api.get<Estabelecimento[] | { content: Estabelecimento[] }>(
-    "/estabelecimentos",
-    { params }
-  );
+  const { data } = await api.get<
+    Estabelecimento[] | { content: Estabelecimento[] }
+  >("/estabelecimentos", { params });
 
   return Array.isArray(data) ? data : data.content ?? [];
 }

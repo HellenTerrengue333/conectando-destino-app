@@ -1,3 +1,4 @@
+
 import { FontAwesome5 } from "@expo/vector-icons";
 import * as Google from "expo-auth-session/providers/google";
 import { Link, Stack, useRouter } from "expo-router";
@@ -180,7 +181,9 @@ export default function Register() {
       );
       return;
     }
+
     if (!request || enviando || autenticandoGoogle) return;
+
     try {
       setAutenticandoGoogle(true);
       await promptAsync();
@@ -247,7 +250,9 @@ export default function Register() {
               </View>
 
               <Text style={styles.title}>Criar Conta</Text>
-              <Text style={styles.subtitle}>Preencha seus dados para começar</Text>
+              <Text style={styles.subtitle}>
+                Preencha seus dados para começar
+              </Text>
 
               <TextInput
                 style={styles.input}
@@ -334,35 +339,12 @@ export default function Register() {
                 )}
               </TouchableOpacity>
 
-              <View style={styles.separator}>
-                <View style={styles.line} />
-                <Text style={styles.separatorText}>OU</Text>
-                <View style={styles.line} />
-              </View>
-
-              <TouchableOpacity
-                style={[
-                  styles.googleButton,
-                  (!request || autenticandoGoogle) && styles.googleButtonDisabled,
-                ]}
-                onPress={handleGooglePress}
-                disabled={!request || enviando || autenticandoGoogle}
-                activeOpacity={0.8}
-              >
-                {autenticandoGoogle ? (
-                  <ActivityIndicator color="#0a3d91" style={{ marginRight: 10 }} />
-                ) : (
-                  <Image
-                    source={{
-                      uri: "https://developers.google.com/identity/images/g-logo.png",
-                    }}
-                    style={styles.googleIcon}
-                  />
-                )}
-                <Text style={styles.googleText}>
-                  {autenticandoGoogle ? "Autenticando..." : "Entrar com Google"}
-                </Text>
-              </TouchableOpacity>
+              {/*
+                FUTURA ATUALIZAÇÃO:
+                Disponibilizar o cadastro com Google nas telas de login e cadastro.
+                O recurso está temporariamente oculto.
+                A configuração e a funcionalidade de autenticação foram mantidas.
+              */}
 
               <TouchableOpacity
                 onPress={() => router.replace("/login")}
